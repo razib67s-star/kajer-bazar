@@ -42,7 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -126,6 +128,9 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     var languageMenuExpanded by remember { mutableStateOf(false) }
     var appTheme by remember { mutableStateOf(appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).getString("app_theme", "system") ?: "system") }
     var themeMenuExpanded by remember { mutableStateOf(false) }
+    var appFontScale by remember { mutableStateOf(appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).getFloat("app_font_scale", 1.0f)) }
+    var fontMenuExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(appFontScale) { appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).edit().putFloat("app_font_scale", appFontScale).apply() }
     val systemDarkTheme = isSystemInDarkTheme()
     val useDarkTheme = when (appTheme) { "dark" -> true; "light" -> false; else -> systemDarkTheme }
     LaunchedEffect(appTheme) { appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).edit().putString("app_theme", appTheme).apply() }
@@ -408,7 +413,10 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     }
 
     MaterialTheme(colorScheme = if (useDarkTheme) darkColorScheme(primary = Color(0xFF90CAF9), secondary = Color(0xFF80CBC4)) else lightColorScheme(primary = Blue, secondary = Blue)) {
-        CompositionLocalProvider(LocalLayoutDirection provides if (appLanguage == "ar" || appLanguage == "ur") LayoutDirection.Rtl else LayoutDirection.Ltr) {
+        CompositionLocalProvider(
+            LocalLayoutDirection provides if (appLanguage == "ar" || appLanguage == "ur") LayoutDirection.Rtl else LayoutDirection.Ltr,
+            LocalDensity provides Density(LocalDensity.current.density, appFontScale)
+        ) {
         ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = true,
@@ -1649,6 +1657,22 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                             }
                         }
                         Text(appText(appLanguage, "ডার্ক মোড কম আলোতে স্ক্রিনের উজ্জ্বল অনুভূতি কমাতে সাহায্য করতে পারে। চোখের সুরক্ষার জন্য ফোনের Eye comfort shield / Night Light-ও চালু করতে পারেন।", "Dark mode may feel more comfortable in low light. For additional eye comfort, enable your phone’s Eye comfort shield / Night Light.", "कम रोशनी में डार्क मोड आरामदायक हो सकता है। आंखों के आराम के लिए फोन का Eye comfort shield / Night Light भी चालू करें।", "کم روشنی میں ڈارک موڈ آرام دہ ہو سکتا ہے۔ آنکھوں کے آرام کے لیے فون کا Eye comfort shield / Night Light بھی آن کریں۔", "قد يكون الوضع الداكن أكثر راحة في الإضاءة المنخفضة. لمزيد من راحة العين، فعّل ميزة Eye comfort shield / Night Light في هاتفك."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(appText(appLanguage, "লেখার আকার", "Text size", "पाठ का आकार", "متن کا سائز", "حجم النص"), fontWeight = FontWeight.SemiBold)
+                        Box {
+                            OutlinedButton(onClick = { fontMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(when {
+                                    appFontScale < 0.95f -> appText(appLanguage, "ছোট", "Small", "छोटा", "چھوٹا", "صغير")
+                                    appFontScale < 1.05f -> appText(appLanguage, "স্বাভাবিক", "Normal", "सामान्य", "معمول", "عادي")
+                                    appFontScale < 1.15f -> appText(appLanguage, "বড়", "Large", "बड़ा", "بڑا", "كبير")
+                                    else -> appText(appLanguage, "আরও বড়", "Extra large", "बहुत बड़ा", "زیادہ بڑا", "كبير جدًا")
+                                })
+                            }
+                            DropdownMenu(expanded = fontMenuExpanded, onDismissRequest = { fontMenuExpanded = false }) {
+                                listOf(0.9f to appText(appLanguage, "ছোট", "Small", "छोटा", "چھوٹا", "صغير"), 1.0f to appText(appLanguage, "স্বাভাবিক", "Normal", "सामान्य", "معمول", "عادي"), 1.1f to appText(appLanguage, "বড়", "Large", "बड़ा", "بڑا", "كبير"), 1.2f to appText(appLanguage, "আরও বড়", "Extra large", "बहुत बड़ा", "زیادہ بڑا", "كبير جدًا")).forEach { (scale, label) ->
+                                    DropdownMenuItem(text = { Text(label) }, onClick = { appFontScale = scale; fontMenuExpanded = false })
+                                }
+                            }
+                        }
                                                 if (appAnnouncement.isNotBlank()) Text(appText(appLanguage, "সর্বশেষ ঘোষণা: $appAnnouncement", "Latest announcement: $appAnnouncement", "नवीनतम घोषणा: $appAnnouncement", "تازہ اعلان: $appAnnouncement", "آخر إعلان: $appAnnouncement"))
                         if (supportPhone.isNotBlank()) Text(appText(appLanguage, "সহায়তা নম্বর: $supportPhone", "Support number: $supportPhone", "सहायता नंबर: $supportPhone", "مدد کا نمبر: $supportPhone", "رقم الدعم: $supportPhone"))
                         if (maintenanceMode) Text(appText(appLanguage, "রক্ষণাবেক্ষণ অবস্থা চালু আছে।", "Maintenance mode is on.", "रखरखाव मोड चालू है।", "مرمت کا موڈ فعال ہے۔", "وضع الصيانة مفعّل."), color = Color(0xFF8A4B08))
