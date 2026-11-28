@@ -323,7 +323,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                         else -> ""
                     }
                     val result = runCatching {
-                        require(extension.isNotBlank()) { "শুধু JPG, PNG অথবা WebP ছবি নির্বাচন করুন।" }
+                        require(extension.isNotBlank()) { "সমর্থিত ছবি: JPG, PNG, WebP, GIF, BMP, HEIC, HEIF ও AVIF।" }
                         val bytes = withContext(Dispatchers.IO) {
                             appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                                 ?: error("ছবিটি পড়া যায়নি।")
@@ -356,6 +356,11 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     val extension = when (mime.lowercase()) {
                         "image/png" -> "png"
                         "image/webp" -> "webp"
+                        "image/gif" -> "gif"
+                        "image/bmp" -> "bmp"
+                        "image/heic" -> "heic"
+                        "image/heif" -> "heif"
+                        "image/avif" -> "avif"
                         "image/jpeg", "image/jpg" -> "jpg"
                         else -> ""
                     }
