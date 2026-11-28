@@ -104,11 +104,41 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         pendingVideoUri = null
         if (saved && uri != null) scope.launch { publish(uri, mimeOverride = "video/mp4") }
     }
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) scope.launch { publish(uri) }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            if (uris.size > 10) { status = "একবারে সর্বোচ্চ ১০টি ভিডিও নির্বাচন করুন।"; return@launch }
+            val postCaption = caption
+            var success = 0
+            busy = true
+            uris.forEach { uri ->
+                val mime = context.contentResolver.getType(uri).orEmpty()
+                val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
+                if (bytes != null) {
+                    val result = MediaRepository.upload(token.orEmpty(), userId.orEmpty(), bytes, mime, postCaption)
+                    if (result.isSuccess) success++ else status = result.exceptionOrNull()?.message ?: "ভিডিও আপলোড ব্যর্থ।"
+                }
+            }
+            busy = false
+            if (success > 0) { caption = ""; status = "$successটি ভিডিও পোস্ট হয়েছে।"; refresh() }
+        }
     }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) scope.launch { publish(uri) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            if (uris.size > 10) { status = "একবারে সর্বোচ্চ ১০টি ছবি নির্বাচন করুন।"; return@launch }
+            val postCaption = caption
+            var success = 0
+            busy = true
+            uris.forEach { uri ->
+                val mime = context.contentResolver.getType(uri).orEmpty()
+                val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
+                if (bytes != null) {
+                    val result = MediaRepository.upload(token.orEmpty(), userId.orEmpty(), bytes, mime, postCaption)
+                    if (result.isSuccess) success++ else status = result.exceptionOrNull()?.message ?: "ছবি আপলোড ব্যর্থ।"
+                }
+            }
+            busy = false
+            if (success > 0) { caption = ""; status = "$successটি ছবি পোস্ট হয়েছে।"; refresh() }
+        }
     }
 
     LaunchedEffect(token, userId) { refresh() }
