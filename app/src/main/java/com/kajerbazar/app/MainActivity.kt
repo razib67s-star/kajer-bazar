@@ -50,6 +50,14 @@ import com.google.firebase.messaging.FirebaseMessaging
 
 private val Blue = Color(0xFF145DA0)
 
+private fun appText(language: String, bn: String, en: String, hi: String, ur: String, ar: String): String = when (language) {
+    "en" -> en
+    "hi" -> hi
+    "ur" -> ur
+    "ar" -> ar
+    else -> bn
+}
+
 private fun jobStatusLabel(status: String): String = when (status) {
     "draft" -> "খসড়া"
     "pending_review" -> "অনুমোদনের অপেক্ষায়"
@@ -111,6 +119,9 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     var connectionStatus by remember { mutableStateOf("Supabase সংযোগ পরীক্ষা হচ্ছে…") }
     var showLogin by remember { mutableStateOf(true) }
     var showAppSettings by remember { mutableStateOf(false) }
+    var appLanguage by remember { mutableStateOf(appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).getString("app_language", "bn") ?: "bn") }
+    var languageMenuExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(appLanguage) { appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).edit().putString("app_language", appLanguage).apply() }
     var appAnnouncement by remember { mutableStateOf("") }
     var supportPhone by remember { mutableStateOf("") }
     var maintenanceMode by remember { mutableStateOf(false) }
@@ -402,19 +413,19 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     HorizontalDivider()
                     NavigationDrawerItem(
                         icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                        label = { Text("হোম") }, selected = true,
+                        label = { Text(appText(appLanguage, "হোম", "Home", "होम", "ہوم", "الرئيسية")) }, selected = true,
                         onClick = { scope.launch { drawerState.close(); mainListState.animateScrollToItem(0) } },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                     NavigationDrawerItem(
                         icon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        label = { Text("কাজ খুঁজুন") }, selected = false,
+                        label = { Text(appText(appLanguage, "কাজ খুঁজুন", "Find jobs", "काम खोजें", "کام تلاش کریں", "ابحث عن وظائف")) }, selected = false,
                         onClick = { scope.launch { drawerState.close(); mainListState.animateScrollToItem(0) } },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                     NavigationDrawerItem(
                         icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                        label = { Text(if (profile == null) "লগইন / অ্যাকাউন্ট" else "আমার প্রোফাইল") }, selected = false,
+                        label = { Text(if (profile == null) appText(appLanguage, "লগইন / অ্যাকাউন্ট", "Login / Account", "लॉगिन / खाता", "لاگ اِن / اکاؤنٹ", "تسجيل الدخول / الحساب") else appText(appLanguage, "আমার প্রোফাইল", "My profile", "मेरी प्रोफ़ाइल", "میری پروفائل", "ملفي الشخصي")) }, selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
                             if (profile == null) showLogin = true else {
@@ -443,7 +454,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     if (profile?.role == "worker") {
                         NavigationDrawerItem(
                             icon = { Icon(Icons.Default.ListAlt, contentDescription = null) },
-                            label = { Text("আমার আবেদন") }, selected = false,
+                            label = { Text(appText(appLanguage, "আমার আবেদন", "My applications", "मेरे आवेदन", "میری درخواستیں", "طلباتي")) }, selected = false,
                             onClick = {
                                 scope.launch { drawerState.close() }
                                 val token = accessToken
@@ -462,13 +473,13 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     if (profile?.role == "employer") {
                         NavigationDrawerItem(
                             icon = { Icon(Icons.Default.Work, contentDescription = null) },
-                            label = { Text("নতুন কাজ পোস্ট") }, selected = false,
+                            label = { Text(appText(appLanguage, "নতুন কাজ পোস্ট", "Post a job", "नौकरी पोस्ट करें", "کام پوسٹ کریں", "انشر وظيفة")) }, selected = false,
                             onClick = { scope.launch { drawerState.close() }; showJobForm = true },
                             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                         )
                         NavigationDrawerItem(
                             icon = { Icon(Icons.Default.ListAlt, contentDescription = null) },
-                            label = { Text("কাজের আবেদন দেখুন") }, selected = false,
+                            label = { Text(appText(appLanguage, "কাজের আবেদন দেখুন", "View job applications", "नौकरी आवेदन देखें", "کام کی درخواستیں دیکھیں", "عرض طلبات الوظائف")) }, selected = false,
                             onClick = {
                                 scope.launch { drawerState.close() }
                                 val token = accessToken; val id = userId
@@ -488,7 +499,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     if (profile?.role == "admin") {
                         NavigationDrawerItem(
                             icon = { Icon(Icons.Default.AdminPanelSettings, contentDescription = null) },
-                            label = { Text("অ্যাডমিন ড্যাশবোর্ড") }, selected = false,
+                            label = { Text(appText(appLanguage, "অ্যাডমিন ড্যাশবোর্ড", "Admin dashboard", "एडमिन डैशबोर्ड", "ایڈمن ڈیش بورڈ", "لوحة تحكم المسؤول")) }, selected = false,
                             onClick = {
                                 val adminIndex = 1 +
                                     (if (appAnnouncement.isNotBlank()) 1 else 0) +
@@ -502,43 +513,43 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     }
                     NavigationDrawerItem(
                         icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null) },
-                        label = { Text("অভিযোগ ও সহায়তা") }, selected = false,
+                        label = { Text(appText(appLanguage, "অভিযোগ ও সহায়তা", "Help & support", "शिकायत और सहायता", "شکایت اور مدد", "الشكاوى والدعم")) }, selected = false,
                         onClick = { scope.launch { drawerState.close() }; selectedPage = "support"; scope.launch { mainListState.animateScrollToItem(0) } },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                     NavigationDrawerItem(
                         icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                        label = { Text("মানুষ খুঁজুন") }, selected = selectedPage == "people",
+                        label = { Text(appText(appLanguage, "মানুষ খুঁজুন", "Find people", "लोग खोजें", "لوگ تلاش کریں", "ابحث عن أشخاص")) }, selected = selectedPage == "people",
                         onClick = { scope.launch { drawerState.close() }; selectedPage = "people"; scope.launch { mainListState.animateScrollToItem(0) } },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                     NavigationDrawerItem(
                         icon = { Icon(Icons.Default.ListAlt, contentDescription = null) },
-                        label = { Text("কমিউনিটি ফিচার") }, selected = selectedPage == "community",
+                        label = { Text(appText(appLanguage, "কমিউনিটি ফিচার", "Community", "समुदाय", "کمیونٹی", "المجتمع")) }, selected = selectedPage == "community",
                         onClick = { scope.launch { drawerState.close() }; selectedPage = "community"; scope.launch { mainListState.animateScrollToItem(0) } },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                     NavigationDrawerItem(
                         icon = { Icon(Icons.Default.ListAlt, contentDescription = null) },
-                        label = { Text("পেজ") }, selected = selectedPage == "pages",
+                        label = { Text(appText(appLanguage, "পেজ", "Pages", "पेज", "صفحات", "الصفحات")) }, selected = selectedPage == "pages",
                         onClick = { scope.launch { drawerState.close() }; selectedPage = "pages"; scope.launch { mainListState.animateScrollToItem(0) } },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     NavigationDrawerItem(
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                        label = { Text("অ্যাপ সেটিংস") }, selected = false,
+                        label = { Text(appText(appLanguage, "অ্যাপ সেটিংস", "App settings", "ऐप सेटिंग्स", "ایپ کی ترتیبات", "إعدادات التطبيق")) }, selected = false,
                         onClick = { scope.launch { drawerState.close() }; showAppSettings = true },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                     NavigationDrawerItem(
                         icon = { Icon(Icons.Default.Logout, contentDescription = null) },
-                        label = { Text(if (profile == null) "লগইন করুন" else "অ্যাকাউন্ট তথ্য") }, selected = false,
+                        label = { Text(if (profile == null) appText(appLanguage, "লগইন করুন", "Log in", "लॉगिन करें", "لاگ اِن کریں", "تسجيل الدخول") else appText(appLanguage, "অ্যাকাউন্ট তথ্য", "Account information", "खाता जानकारी", "اکاؤنٹ کی معلومات", "معلومات الحساب")) }, selected = false,
                         onClick = { scope.launch { drawerState.close() }; showLogin = true },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                     Spacer(Modifier.height(18.dp))
-                    Text("নিরাপদে কাজ খুঁজুন • নিরাপদে কাজ দিন", modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+                    Text(appText(appLanguage, "নিরাপদে কাজ খুঁজুন • নিরাপদে কাজ দিন", "Find work safely • Hire safely", "सुरक्षित रूप से काम खोजें • सुरक्षित रूप से काम दें", "محفوظ طریقے سے کام تلاش کریں • محفوظ طریقے سے کام دیں", "اعثر على عمل بأمان • وظّف بأمان"), modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
         ) {
@@ -1595,11 +1606,22 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
         if (showAppSettings) {
             AlertDialog(
                 onDismissRequest = { if (!settingsSaving) showAppSettings = false },
-                title = { Text(if (profile?.role == "admin") "অ্যাপ সেটিংস / অ্যাডমিন" else "অ্যাপ সেটিংস") },
+                title = { Text(if (profile?.role == "admin") appText(appLanguage, "অ্যাপ সেটিংস / অ্যাডমিন", "App settings / Admin", "ऐप सेटिंग्स / एडमिन", "ایپ سیٹنگز / ایڈمن", "إعدادات التطبيق / المسؤول") else appText(appLanguage, "অ্যাপ সেটিংস", "App settings", "ऐप सेटिंग्स", "ایپ کی ترتیبات", "إعدادات التطبيق")) },
                 text = {
                     Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("কাজের বাজার • সংস্করণ 1.2", fontWeight = FontWeight.Bold, color = Blue)
+                        Text(appText(appLanguage, "কাজের বাজার • সংস্করণ 1.2", "Kajer Bazar • Version 1.2", "काजेर बाजार • संस्करण 1.2", "کاجیر بازار • ورژن 1.2", "كاجير بازار • الإصدار 1.2"), fontWeight = FontWeight.Bold, color = Blue)
+                        Text(appText(appLanguage, "ভাষা পরিবর্তন / Language", "Language", "भाषा बदलें", "زبان تبدیل کریں", "تغيير اللغة"), fontWeight = FontWeight.SemiBold)
+                        Box {
+                            OutlinedButton(onClick = { languageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(when (appLanguage) { "en" -> "English"; "hi" -> "हिन्दी"; "ur" -> "اردو"; "ar" -> "العربية"; else -> "বাংলা" })
+                            }
+                            DropdownMenu(expanded = languageMenuExpanded, onDismissRequest = { languageMenuExpanded = false }) {
+                                listOf("bn" to "বাংলা", "en" to "English", "hi" to "हिन्दी", "ur" to "اردو", "ar" to "العربية").forEach { (code, label) ->
+                                    DropdownMenuItem(text = { Text(label) }, onClick = { appLanguage = code; languageMenuExpanded = false })
+                                }
+                            }
+                        }
                         if (appAnnouncement.isNotBlank()) Text("সর্বশেষ ঘোষণা: $appAnnouncement")
                         if (supportPhone.isNotBlank()) Text("সহায়তা নম্বর: $supportPhone")
                         if (maintenanceMode) Text("রক্ষণাবেক্ষণ অবস্থা চালু আছে।", color = Color(0xFF8A4B08))
