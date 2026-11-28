@@ -153,7 +153,8 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         }
     }
 
-    LaunchedEffect(token, userId) { refresh() }
+    // Switching between worker profiles must reload the selected author's posts.
+    LaunchedEffect(token, userId, profileUserId) { refresh() }
     val entries = buildList {
         jobs.forEach { add(NewsFeedEntry(it.createdAt, "job", job = it)) }
         posts.forEach { add(NewsFeedEntry(it.createdAt, it.mediaType, post = it)) }
