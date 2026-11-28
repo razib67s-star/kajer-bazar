@@ -45,6 +45,10 @@ object MediaRepository {
         withContext(Dispatchers.IO) {
             runCatching {
                 require(bytes.isNotEmpty()) { "ফাইলটি খালি।" }
+                val maxBytes = if (mime.startsWith("video/")) 50 * 1024 * 1024 else 8 * 1024 * 1024
+                require(bytes.size <= maxBytes) {
+                    if (mime.startsWith("video/")) "ভিডিও সর্বোচ্চ ৫০ MB হতে হবে।" else "ছবি সর্বোচ্চ ৮ MB হতে হবে।"
+                }
                 val ext = when (mime.lowercase()) {
                     "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"
                     "image/gif" -> "gif"; "image/bmp" -> "bmp"; "image/heic" -> "heic"; "image/heif" -> "heif"; "image/avif" -> "avif"
