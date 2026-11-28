@@ -128,7 +128,7 @@ object MarketplaceRepository {
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                 val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (status !in 200..299) error("ছবি আপলোড হয়নি ($status): $response")
-                BuildConfig.SUPABASE_URL.trimEnd() + "/storage/v1/object/public/avatars/$userId/profile.$extension"
+                BuildConfig.SUPABASE_URL.trimEnd() + "/storage/v1/object/public/avatars/$userId/profile.$extension?v=${System.currentTimeMillis()}"
             } finally {
                 connection.disconnect()
             }
