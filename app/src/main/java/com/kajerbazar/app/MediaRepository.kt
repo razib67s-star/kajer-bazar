@@ -11,7 +11,7 @@ import java.util.UUID
 
 object MediaRepository {
     data class Post(val id: String, val userId: String, val mediaType: String, val url: String,
-        val caption: String, val createdAt: String, val authorName: String, val authorAvatarUrl: String,
+        val mediaUrls: List<String>, val caption: String, val createdAt: String, val authorName: String, val authorAvatarUrl: String,
         val likeCount: Long, val commentCount: Long, val likedByMe: Boolean)
     data class Comment(val id: String, val postId: String, val userId: String, val body: String,
         val createdAt: String, val authorName: String, val authorAvatarUrl: String)
@@ -41,38 +41,60 @@ object MediaRepository {
         } finally { conn.disconnect() }
     }
 
+    private fun uploadObject(token: String, userId: String, bytes: ByteArray, mime: String): String {
+        require(bytes.isNotEmpty()) { "ফাইলটি খালি।" }
+        val isVideo = mime.startsWith("video/")
+        val maxBytes = if (isVideo) 50 * 1024 * 1024 else 8 * 1024 * 1024
+        require(bytes.size <= maxBytes) {
+            if (isVideo) "ভিডিও সর্বোচ্চ ৫০ MB হতে হবে।" else "প্রতিটি ছবি সর্বোচ্চ ৮ MB হতে হবে।"
+        }
+        val ext = when (mime.lowercase()) {
+            "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"
+            "image/gif" -> "gif"; "image/bmp" -> "bmp"; "image/heic" -> "heic"; "image/heif" -> "heif"; "image/avif" -> "avif"
+            "video/mp4" -> "mp4"; "video/quicktime" -> "mov"; "video/3gpp" -> "3gp"; "video/webm" -> "webm"
+            else -> error("এই ফাইলের ফরম্যাট সমর্থিত নয়।")
+        }
+        val path = "$userId/${UUID.randomUUID()}.$ext"
+        val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+        val upload = connection("/storage/v1/object/community-media/$encoded", token)
+        try {
+            upload.requestMethod = "POST"; upload.doOutput = true
+            upload.setRequestProperty("Content-Type", mime)
+            upload.setRequestProperty("x-upsert", "false")
+            upload.outputStream.use { it.write(bytes) }
+            val status = upload.responseCode
+            val response = (if (status in 200..299) upload.inputStream else upload.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) error("মিডিয়া আপলোড হয়নি ($status): $response")
+        } finally { upload.disconnect() }
+        return path
+    }
+
     suspend fun upload(token: String, userId: String, bytes: ByteArray, mime: String, caption: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                require(bytes.isNotEmpty()) { "ফাইলটি খালি।" }
-                val maxBytes = if (mime.startsWith("video/")) 50 * 1024 * 1024 else 8 * 1024 * 1024
-                require(bytes.size <= maxBytes) {
-                    if (mime.startsWith("video/")) "ভিডিও সর্বোচ্চ ৫০ MB হতে হবে।" else "ছবি সর্বোচ্চ ৮ MB হতে হবে।"
-                }
-                val ext = when (mime.lowercase()) {
-                    "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"
-                    "image/gif" -> "gif"; "image/bmp" -> "bmp"; "image/heic" -> "heic"; "image/heif" -> "heif"; "image/avif" -> "avif"
-                    "video/mp4" -> "mp4"; "video/quicktime" -> "mov"; "video/3gpp" -> "3gp"; "video/webm" -> "webm"
-                    else -> error("এই ফাইলের ফরম্যাট সমর্থিত নয়।")
-                }
-                val type = if (mime.startsWith("video/")) "video" else "image"
-                val path = "$userId/${UUID.randomUUID()}.$ext"
-                val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-                val upload = connection("/storage/v1/object/community-media/$encoded", token)
-                try {
-                    upload.requestMethod = "POST"; upload.doOutput = true
-                    upload.setRequestProperty("Content-Type", mime)
-                    upload.setRequestProperty("x-upsert", "false")
-                    upload.outputStream.use { it.write(bytes) }
-                    val status = upload.responseCode
-                    val response = (if (status in 200..299) upload.inputStream else upload.errorStream)
-                        ?.bufferedReader()?.use { it.readText() }.orEmpty()
-                    if (status !in 200..299) error("মিডিয়া আপলোড হয়নি ($status): $response")
-                } finally { upload.disconnect() }
-                val post = JSONObject().put("user_id", userId).put("media_type", type)
-                    .put("storage_path", path).put("caption", caption.take(500))
+                val path = uploadObject(token, userId, bytes, mime)
+                val post = JSONObject().put("user_id", userId)
+                    .put("media_type", if (mime.startsWith("video/")) "video" else "image")
+                    .put("storage_path", path).put("media_urls", JSONArray().put(path))
+                    .put("caption", caption.take(500))
                 val (status, response) = request("/rest/v1/media_posts", token, "POST", post)
                 if (status !in 200..299) error("পোস্ট প্রকাশ হয়নি ($status): $response")
+            }
+        }
+
+    suspend fun uploadImages(token: String, userId: String, images: List<Pair<ByteArray, String>>, caption: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                require(images.isNotEmpty() && images.size <= 10) { "এক পোস্টে ১ থেকে ১০টি ছবি নির্বাচন করুন।" }
+                require(images.all { it.second.startsWith("image/") }) { "শুধু ছবি নির্বাচন করুন।" }
+                val paths = images.map { (bytes, mime) -> uploadObject(token, userId, bytes, mime) }
+                val urls = JSONArray().apply { paths.forEach { put(it) } }
+                val post = JSONObject().put("user_id", userId).put("media_type", "image")
+                    .put("storage_path", paths.first()).put("media_urls", urls)
+                    .put("caption", caption.take(500))
+                val (status, response) = request("/rest/v1/media_posts", token, "POST", post)
+                if (status !in 200..299) error("ছবির অ্যালবাম প্রকাশ হয়নি ($status): $response")
             }
         }
 
@@ -91,7 +113,7 @@ object MediaRepository {
     suspend fun feed(token: String? = null, userId: String? = null, authorId: String? = null): Result<List<Post>> = withContext(Dispatchers.IO) {
         runCatching {
             val authorFilter = if (authorId.isNullOrBlank()) "" else "&user_id=eq.${URLEncoder.encode(authorId, "UTF-8")}"
-            val (status, body) = request("/rest/v1/media_posts?select=id,user_id,media_type,storage_path,caption,created_at,author_name,author_avatar_url,like_count,comment_count&order=created_at.desc&limit=100$authorFilter", token)
+            val (status, body) = request("/rest/v1/media_posts?select=id,user_id,media_type,storage_path,media_urls,caption,created_at,author_name,author_avatar_url,like_count,comment_count&order=created_at.desc&limit=100$authorFilter", token)
             if (status !in 200..299) error("ভিডিও ফিড লোড হয়নি ($status): $body")
             val likedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) {
                 val uid = URLEncoder.encode(userId, "UTF-8")
@@ -105,11 +127,16 @@ object MediaRepository {
             (0 until rows.length()).map { i ->
                 val row = rows.getJSONObject(i)
                 val rawPath = row.optString("storage_path")
-                val mediaUrl = if (rawPath.isBlank()) "" else rawPath.split("/").joinToString("/") {
-                    URLEncoder.encode(it, "UTF-8").replace("+", "%20")
-                }.let { BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1/object/public/community-media/$it" }
+                val rawUrls = row.optJSONArray("media_urls") ?: JSONArray()
+                val paths = (0 until rawUrls.length()).map { rawUrls.optString(it) }.filter { it.isNotBlank() }
+                    .ifEmpty { listOf(rawPath).filter { it.isNotBlank() } }
+                val mediaUrls = paths.map { path ->
+                    path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                        .let { BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1/object/public/community-media/$it" }
+                }
+                val mediaUrl = mediaUrls.firstOrNull().orEmpty()
                 Post(row.getString("id"), row.getString("user_id"), row.getString("media_type"),
-                    mediaUrl,
+                    mediaUrl, mediaUrls,
                     row.optString("caption"), row.optString("created_at"), row.optString("author_name", "ব্যবহারকারী"),
                     row.optString("author_avatar_url"), row.optLong("like_count"), row.optLong("comment_count"),
                     row.getString("id") in likedIds)
