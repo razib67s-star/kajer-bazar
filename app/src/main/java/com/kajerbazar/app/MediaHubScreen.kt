@@ -119,7 +119,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                 }
             }
             busy = false
-            if (success > 0) { caption = ""; status = "$successটি ভিডিও পোস্ট হয়েছে।"; refresh() }
+            if (success > 0) { caption = ""; status = "${success}টি ভিডিও পোস্ট হয়েছে।"; refresh() }
         }
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
@@ -137,7 +137,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                 }
             }
             busy = false
-            if (success > 0) { caption = ""; status = "$successটি ছবি পোস্ট হয়েছে।"; refresh() }
+            if (success > 0) { caption = ""; status = "${success}টি ছবি পোস্ট হয়েছে।"; refresh() }
         }
     }
 
