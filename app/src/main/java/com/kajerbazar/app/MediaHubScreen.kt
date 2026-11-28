@@ -124,20 +124,32 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
-            if (uris.size > 10) { status = "একবারে সর্বোচ্চ ১০টি ছবি নির্বাচন করুন।"; return@launch }
+            if (uris.size > 10) { status = "এক পোস্টে সর্বোচ্চ ১০টি ছবি নির্বাচন করুন।"; return@launch }
             val postCaption = caption
-            var success = 0
             busy = true
-            uris.forEach { uri ->
+            status = "ছবি প্রস্তুত হচ্ছে…"
+            val selected = mutableListOf<Pair<ByteArray, String>>()
+            var readError: String? = null
+            for (uri in uris) {
                 val mime = context.contentResolver.getType(uri).orEmpty()
-                val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
-                if (bytes != null) {
-                    val result = MediaRepository.upload(token.orEmpty(), userId.orEmpty(), bytes, mime, postCaption)
-                    if (result.isSuccess) success++ else status = result.exceptionOrNull()?.message ?: "ছবি আপলোড ব্যর্থ।"
+                if (!mime.startsWith("image/")) { readError = "নির্বাচিত ফাইলের মধ্যে অসমর্থিত ছবি আছে।"; break }
+                val bytes = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 }
+                if (bytes == null) { readError = "একটি ছবি পড়া যায়নি। আবার নির্বাচন করুন।"; break }
+                if (bytes.size > 8 * 1024 * 1024) { readError = "প্রতিটি ছবি সর্বোচ্চ ৮ MB হতে হবে।"; break }
+                selected.add(bytes to mime)
             }
+            val result = if (readError == null) {
+                status = "একটি অ্যালবাম হিসেবে ${selected.size}টি ছবি আপলোড হচ্ছে…"
+                MediaRepository.uploadImages(token.orEmpty(), userId.orEmpty(), selected, postCaption)
+            } else Result.failure(IllegalArgumentException(readError))
             busy = false
-            if (success > 0) { caption = ""; status = "${success}টি ছবি পোস্ট হয়েছে।"; refresh() }
+            if (result.isSuccess) {
+                caption = ""
+                status = "${selected.size}টি ছবি একটি পোস্টে প্রকাশ হয়েছে।"
+                refresh()
+            } else status = result.exceptionOrNull()?.message ?: "ছবির অ্যালবাম প্রকাশ হয়নি।"
         }
     }
 
@@ -427,9 +439,26 @@ private fun MediaPostCard(
                     VideoView(ctx).apply { setMediaController(MediaController(ctx)); setVideoURI(Uri.parse(post.url)) }
                 }, modifier = Modifier.fillMaxWidth().height(230.dp))
             } else if (post.mediaType == "image") {
-                AsyncImage(model = post.url, contentDescription = "কমিউনিটি পোস্টের ছবি",
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp),
-                    contentScale = ContentScale.Crop)
+                if (post.mediaUrls.size <= 1) {
+                    AsyncImage(model = post.url, contentDescription = "কমিউনিটি পোস্টের ছবি",
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp),
+                        contentScale = ContentScale.Crop)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        post.mediaUrls.chunked(2).forEach { imageRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                imageRow.forEach { imageUrl ->
+                                    AsyncImage(model = imageUrl, contentDescription = "অ্যালবামের ছবি",
+                                        modifier = Modifier.weight(1f).height(180.dp).clip(MaterialTheme.shapes.medium),
+                                        contentScale = ContentScale.Crop)
+                                }
+                                if (imageRow.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    Text("${post.mediaUrls.size}টি ছবি", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("$likeCount লাইক", style = MaterialTheme.typography.labelMedium)
@@ -461,7 +490,7 @@ private fun MediaPostCard(
                 TextButton(onClick = {
                     val share = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, post.caption.ifBlank { "কাজের বাজারের একটি পোস্ট" } + "\n" + post.url)
+                        putExtra(Intent.EXTRA_TEXT, post.caption.ifBlank { "কাজের বাজারের একটি পোস্ট" } + "\n" + post.mediaUrls.joinToString("\n"))
                     }
                     context.startActivity(Intent.createChooser(share, "পোস্ট শেয়ার করুন"))
                 }) { Text("↗ শেয়ার") }
