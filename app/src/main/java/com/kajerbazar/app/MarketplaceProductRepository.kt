@@ -12,7 +12,7 @@ object MarketplaceProductRepository {
     data class Product(
         val id: String, val sellerId: String, val title: String, val description: String,
         val category: String, val pricePaisa: Long, val district: String, val upazila: String,
-        val status: String, val createdAt: String, val sellerName: String
+        val status: String, val createdAt: String, val sellerName: String, val imageUrl: String
     )
 
     private fun enc(value: String) = URLEncoder.encode(value, "UTF-8")
@@ -42,7 +42,7 @@ object MarketplaceProductRepository {
         runCatching {
             val ownerFilter = if (sellerId.isNullOrBlank()) "" else "&seller_id=eq.${enc(sellerId)}"
             val (status, body) = request(
-                "/rest/v1/marketplace_products?select=id,seller_id,title,description,category,price_paisa,district,upazila,status,created_at&status=eq.published&order=created_at.desc&limit=100$ownerFilter",
+                "/rest/v1/marketplace_products?select=id,seller_id,title,description,category,price_paisa,district,upazila,image_path,status,created_at&status=eq.published&order=created_at.desc&limit=100$ownerFilter",
                 token
             )
             if (status !in 200..299) error("পণ্য লোড হয়নি ($status): $body")
@@ -68,7 +68,10 @@ object MarketplaceProductRepository {
                     row.optString("id"), seller, row.optString("title"), row.optString("description"),
                     row.optString("category"), row.optLong("price_paisa"), row.optString("district"),
                     row.optString("upazila"), row.optString("status"), row.optString("created_at"),
-                    names[seller].orEmpty().ifBlank { "বিক্রেতা" }
+                    names[seller].orEmpty().ifBlank { "বিক্রেতা" },
+                    row.optString("image_path").takeIf { it.isNotBlank() }?.let { path ->
+                        if (path.startsWith("http")) path else BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1/object/public/marketplace-products/$path"
+                    }.orEmpty()
                 )
             }
         }
@@ -76,7 +79,7 @@ object MarketplaceProductRepository {
 
     suspend fun create(
         token: String, sellerId: String, title: String, description: String,
-        category: String, priceTaka: Long, district: String, upazila: String
+        category: String, priceTaka: Long, district: String, upazila: String, imagePath: String = ""
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanTitle = title.trim()
@@ -91,6 +94,7 @@ object MarketplaceProductRepository {
                 .put("price_paisa", priceTaka * 100)
                 .put("district", district.trim().take(80))
                 .put("upazila", upazila.trim().take(80))
+                .put("image_path", imagePath)
             val (status, body) = request("/rest/v1/marketplace_products", token, "POST", json)
             if (status !in 200..299) error("পণ্য প্রকাশ হয়নি ($status): $body")
         }
