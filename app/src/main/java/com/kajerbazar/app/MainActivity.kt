@@ -314,6 +314,11 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     val extension = when (mime.lowercase()) {
                         "image/png" -> "png"
                         "image/webp" -> "webp"
+                        "image/gif" -> "gif"
+                        "image/bmp" -> "bmp"
+                        "image/heic" -> "heic"
+                        "image/heif" -> "heif"
+                        "image/avif" -> "avif"
                         "image/jpeg", "image/jpg" -> "jpg"
                         else -> ""
                     }
@@ -323,7 +328,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                             appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                                 ?: error("ছবিটি পড়া যায়নি।")
                         }
-                        require(bytes.isNotEmpty() && bytes.size <= 3 * 1024 * 1024) { "ছবির আকার ৩ MB-এর মধ্যে হতে হবে।" }
+                        require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "ছবির আকার ১০ MB-এর মধ্যে হতে হবে।" }
                         MarketplaceRepository.uploadAvatar(token, id, bytes, mime, extension)
                     }
                     busy = false
