@@ -2,7 +2,7 @@ name: Build Kajer Bazar APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/firebase-push-notification-dispatch" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
