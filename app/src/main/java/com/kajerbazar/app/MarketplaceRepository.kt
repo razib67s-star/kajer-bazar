@@ -110,7 +110,7 @@ object MarketplaceRepository {
 
     suspend fun uploadAvatar(token: String, userId: String, bytes: ByteArray, mimeType: String, extension: String): String =
         withContext(Dispatchers.IO) {
-            require(bytes.isNotEmpty() && bytes.size <= 3 * 1024 * 1024) { "ছবির আকার ৩ MB-এর মধ্যে হতে হবে।" }
+            require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "প্রোফাইল ছবির আকার ১০ MB-এর মধ্যে হতে হবে।" }
             require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/heic", "image/heif", "image/avif")) { "শুধু JPG, PNG অথবা WebP ছবি ব্যবহার করুন।" }
             val path = "/storage/v1/object/avatars/$userId/profile.$extension"
             val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + path).openConnection() as HttpURLConnection)
@@ -136,8 +136,8 @@ object MarketplaceRepository {
 
     suspend fun uploadCoverPhoto(token: String, userId: String, bytes: ByteArray, mimeType: String, extension: String): String =
         withContext(Dispatchers.IO) {
-            require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "কভার ছবির আকার ৫ MB-এর মধ্যে হতে হবে।" }
-            require(mimeType in setOf("image/jpeg", "image/png", "image/webp")) { "শুধু JPG, PNG অথবা WebP ছবি ব্যবহার করুন।" }
+            require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "কভার ছবির আকার ১০ MB-এর মধ্যে হতে হবে।" }
+            require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/heic", "image/heif", "image/avif")) { "সমর্থিত ছবি: JPG, PNG, WebP, GIF, BMP, HEIC, HEIF ও AVIF।" }
             val path = "/storage/v1/object/avatars/$userId/cover.$extension"
             val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + path).openConnection() as HttpURLConnection)
             try {
