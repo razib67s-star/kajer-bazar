@@ -7,6 +7,7 @@ import android.os.Build
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -324,6 +325,17 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var selectedPage by remember { mutableStateOf("home") }
     var viewedProfileId by remember { mutableStateOf<String?>(null) }
+    BackHandler(enabled = drawerState.isOpen || showAppSettings || selectedPage != "home") {
+        when {
+            drawerState.isOpen -> scope.launch { drawerState.close() }
+            showAppSettings -> showAppSettings = false
+            selectedPage != "home" -> {
+                selectedPage = "home"
+                viewedProfileId = null
+                scope.launch { mainListState.animateScrollToItem(0) }
+            }
+        }
+    }
     val mainListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
