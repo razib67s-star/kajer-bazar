@@ -40,6 +40,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -400,6 +402,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Blue)) {
+        CompositionLocalProvider(LocalLayoutDirection provides if (appLanguage == "ar" || appLanguage == "ur") LayoutDirection.Rtl else LayoutDirection.Ltr) {
         ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = true,
@@ -1610,7 +1613,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                 text = {
                     Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(appText(appLanguage, "কাজের বাজার • সংস্করণ 1.2", "Kajer Bazar • Version 1.2", "काजेर बाजार • संस्करण 1.2", "کاجیر بازار • ورژن 1.2", "كاجير بازار • الإصدار 1.2"), fontWeight = FontWeight.Bold, color = Blue)
+                        Text(appText(appLanguage, "কাজের বাজার • সংস্করণ 1.4", "Kajer Bazar • Version 1.4", "काजेर बाजार • संस्करण 1.4", "کاجیر بازار • ورژن 1.4", "كاجير بازار • الإصدار 1.4"), fontWeight = FontWeight.Bold, color = Blue)
                         Text(appText(appLanguage, "ভাষা পরিবর্তন / Language", "Language", "भाषा बदलें", "زبان تبدیل کریں", "تغيير اللغة"), fontWeight = FontWeight.SemiBold)
                         Box {
                             OutlinedButton(onClick = { languageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -1622,33 +1625,33 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                 }
                             }
                         }
-                        if (appAnnouncement.isNotBlank()) Text("সর্বশেষ ঘোষণা: $appAnnouncement")
-                        if (supportPhone.isNotBlank()) Text("সহায়তা নম্বর: $supportPhone")
-                        if (maintenanceMode) Text("রক্ষণাবেক্ষণ অবস্থা চালু আছে।", color = Color(0xFF8A4B08))
+                        if (appAnnouncement.isNotBlank()) Text(appText(appLanguage, "সর্বশেষ ঘোষণা: $appAnnouncement", "Latest announcement: $appAnnouncement", "नवीनतम घोषणा: $appAnnouncement", "تازہ اعلان: $appAnnouncement", "آخر إعلان: $appAnnouncement"))
+                        if (supportPhone.isNotBlank()) Text(appText(appLanguage, "সহায়তা নম্বর: $supportPhone", "Support number: $supportPhone", "सहायता नंबर: $supportPhone", "مدد کا نمبر: $supportPhone", "رقم الدعم: $supportPhone"))
+                        if (maintenanceMode) Text(appText(appLanguage, "রক্ষণাবেক্ষণ অবস্থা চালু আছে।", "Maintenance mode is on.", "रखरखाव मोड चालू है।", "مرمت کا موڈ فعال ہے۔", "وضع الصيانة مفعّل."), color = Color(0xFF8A4B08))
                         if (profile?.role == "admin") {
                             Divider()
-                            Text("অ্যাডমিন নিয়ন্ত্রণ", fontWeight = FontWeight.Bold)
+                            Text(appText(appLanguage, "অ্যাডমিন নিয়ন্ত্রণ", "Admin controls", "एडमिन नियंत्रण", "ایڈمن کنٹرولز", "عناصر تحكم المسؤول"), fontWeight = FontWeight.Bold)
                             OutlinedTextField(
                                 value = appAnnouncement, onValueChange = { appAnnouncement = it.take(500) },
-                                enabled = !settingsSaving, label = { Text("সবার জন্য অ্যাপ ঘোষণা") },
+                                enabled = !settingsSaving, label = { Text(appText(appLanguage, "সবার জন্য অ্যাপ ঘোষণা", "Announcement for everyone", "सभी के लिए घोषणा", "سب کے لیے اعلان", "إعلان للجميع")) },
                                 minLines = 2, modifier = Modifier.fillMaxWidth()
                             )
                             OutlinedTextField(
                                 value = supportPhone, onValueChange = { supportPhone = it.take(20) },
-                                enabled = !settingsSaving, label = { Text("সহায়তার মোবাইল নম্বর") },
+                                enabled = !settingsSaving, label = { Text(appText(appLanguage, "সহায়তার মোবাইল নম্বর", "Support phone number", "सहायता फोन नंबर", "مدد کا فون نمبر", "رقم هاتف الدعم")) },
                                 singleLine = true, modifier = Modifier.fillMaxWidth()
                             )
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Text("রক্ষণাবেক্ষণ মোড", modifier = Modifier.weight(1f))
+                                Text(appText(appLanguage, "রক্ষণাবেক্ষণ মোড", "Maintenance mode", "रखरखाव मोड", "مرمت کا موڈ", "وضع الصيانة"), modifier = Modifier.weight(1f))
                                 Switch(checked = maintenanceMode, onCheckedChange = { maintenanceMode = it }, enabled = !settingsSaving)
                             }
-                            Text("এই পরিবর্তন সব ব্যবহারকারীর অ্যাপে দেখা যাবে।", style = MaterialTheme.typography.bodySmall)
+                            Text(appText(appLanguage, "এই পরিবর্তন সব ব্যবহারকারীর অ্যাপে দেখা যাবে।", "These changes will appear in every user’s app.", "ये बदलाव सभी उपयोगकर्ताओं के ऐप में दिखेंगे।", "یہ تبدیلیاں تمام صارفین کی ایپ میں نظر آئیں گی۔", "ستظهر هذه التغييرات في تطبيق جميع المستخدمين."), style = MaterialTheme.typography.bodySmall)
                         } else {
-                            Text("সহায়তা বা অ্যাপ-সংক্রান্ত তথ্যের জন্য উপরের নম্বর ব্যবহার করুন।", style = MaterialTheme.typography.bodySmall)
+                            Text(appText(appLanguage, "সহায়তা বা অ্যাপ-সংক্রান্ত তথ্যের জন্য উপরের নম্বর ব্যবহার করুন।", "Use the number above for help or app information.", "सहायता या ऐप की जानकारी के लिए ऊपर दिए नंबर का उपयोग करें।", "مدد یا ایپ کی معلومات کے لیے اوپر دیا گیا نمبر استعمال کریں۔", "استخدم الرقم أعلاه للمساعدة أو معلومات التطبيق."), style = MaterialTheme.typography.bodySmall)
                         }
                         if (profile != null) {
                             Divider()
-                            Text("আপনার অ্যাকাউন্ট", fontWeight = FontWeight.Bold)
+                            Text(appText(appLanguage, "আপনার অ্যাকাউন্ট", "Your account", "आपका खाता", "آپ کا اکاؤنٹ", "حسابك"), fontWeight = FontWeight.Bold)
                             OutlinedButton(
                                 enabled = !busy && !settingsSaving,
                                 onClick = {
@@ -2044,6 +2047,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                 },
                 dismissButton = { TextButton(enabled = !busy, onClick = { showJobForm = false }) { Text("বন্ধ") } }
             )
+        }
         }
     }
 }
