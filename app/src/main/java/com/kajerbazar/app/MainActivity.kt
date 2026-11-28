@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -123,6 +124,11 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     var showAppSettings by remember { mutableStateOf(false) }
     var appLanguage by remember { mutableStateOf(appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).getString("app_language", "bn") ?: "bn") }
     var languageMenuExpanded by remember { mutableStateOf(false) }
+    var appTheme by remember { mutableStateOf(appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).getString("app_theme", "system") ?: "system") }
+    var themeMenuExpanded by remember { mutableStateOf(false) }
+    val systemDarkTheme = isSystemInDarkTheme()
+    val useDarkTheme = when (appTheme) { "dark" -> true; "light" -> false; else -> systemDarkTheme }
+    LaunchedEffect(appTheme) { appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).edit().putString("app_theme", appTheme).apply() }
     LaunchedEffect(appLanguage) { appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).edit().putString("app_language", appLanguage).apply() }
     var appAnnouncement by remember { mutableStateOf("") }
     var supportPhone by remember { mutableStateOf("") }
@@ -401,7 +407,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
         }
     }
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Blue)) {
+    MaterialTheme(colorScheme = if (useDarkTheme) darkColorScheme(primary = Color(0xFF90CAF9), secondary = Color(0xFF80CBC4)) else lightColorScheme(primary = Blue, secondary = Blue)) {
         CompositionLocalProvider(LocalLayoutDirection provides if (appLanguage == "ar" || appLanguage == "ur") LayoutDirection.Rtl else LayoutDirection.Ltr) {
         ModalNavigationDrawer(
             drawerState = drawerState,
@@ -1625,7 +1631,25 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                 }
                             }
                         }
-                        if (appAnnouncement.isNotBlank()) Text(appText(appLanguage, "সর্বশেষ ঘোষণা: $appAnnouncement", "Latest announcement: $appAnnouncement", "नवीनतम घोषणा: $appAnnouncement", "تازہ اعلان: $appAnnouncement", "آخر إعلان: $appAnnouncement"))
+                        Divider()
+                        Text(appText(appLanguage, "চেহারা ও চোখের আরাম", "Appearance & eye comfort", "दिखावट और आंखों की सुविधा", "ظاہری شکل اور آنکھوں کا آرام", "المظهر وراحة العين"), fontWeight = FontWeight.SemiBold)
+                        Text(appText(appLanguage, "থিম", "Theme", "थीम", "تھیم", "المظهر"))
+                        Box {
+                            OutlinedButton(onClick = { themeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(when (appTheme) {
+                                    "dark" -> appText(appLanguage, "ডার্ক মোড", "Dark mode", "डार्क मोड", "ڈارک موڈ", "الوضع الداكن")
+                                    "light" -> appText(appLanguage, "লাইট মোড", "Light mode", "लाइट मोड", "لائٹ موڈ", "الوضع الفاتح")
+                                    else -> appText(appLanguage, "ফোনের সেটিং অনুসরণ", "Follow device setting", "डिवाइस सेटिंग का पालन", "فون کی ترتیب کے مطابق", "اتباع إعداد الجهاز")
+                                })
+                            }
+                            DropdownMenu(expanded = themeMenuExpanded, onDismissRequest = { themeMenuExpanded = false }) {
+                                DropdownMenuItem(text = { Text(appText(appLanguage, "ফোনের সেটিং অনুসরণ", "Follow device setting", "डिवाइस सेटिंग का पालन", "فون کی ترتیب کے مطابق", "اتباع إعداد الجهاز")) }, onClick = { appTheme = "system"; themeMenuExpanded = false })
+                                DropdownMenuItem(text = { Text(appText(appLanguage, "লাইট মোড", "Light mode", "लाइट मोड", "لائٹ موڈ", "الوضع الفاتح")) }, onClick = { appTheme = "light"; themeMenuExpanded = false })
+                                DropdownMenuItem(text = { Text(appText(appLanguage, "ডার্ক মোড", "Dark mode", "डार्क मोड", "ڈارک موڈ", "الوضع الداكن")) }, onClick = { appTheme = "dark"; themeMenuExpanded = false })
+                            }
+                        }
+                        Text(appText(appLanguage, "ডার্ক মোড কম আলোতে স্ক্রিনের উজ্জ্বল অনুভূতি কমাতে সাহায্য করতে পারে। চোখের সুরক্ষার জন্য ফোনের Eye comfort shield / Night Light-ও চালু করতে পারেন।", "Dark mode may feel more comfortable in low light. For additional eye comfort, enable your phone’s Eye comfort shield / Night Light.", "कम रोशनी में डार्क मोड आरामदायक हो सकता है। आंखों के आराम के लिए फोन का Eye comfort shield / Night Light भी चालू करें।", "کم روشنی میں ڈارک موڈ آرام دہ ہو سکتا ہے۔ آنکھوں کے آرام کے لیے فون کا Eye comfort shield / Night Light بھی آن کریں۔", "قد يكون الوضع الداكن أكثر راحة في الإضاءة المنخفضة. لمزيد من راحة العين، فعّل ميزة Eye comfort shield / Night Light في هاتفك."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                if (appAnnouncement.isNotBlank()) Text(appText(appLanguage, "সর্বশেষ ঘোষণা: $appAnnouncement", "Latest announcement: $appAnnouncement", "नवीनतम घोषणा: $appAnnouncement", "تازہ اعلان: $appAnnouncement", "آخر إعلان: $appAnnouncement"))
                         if (supportPhone.isNotBlank()) Text(appText(appLanguage, "সহায়তা নম্বর: $supportPhone", "Support number: $supportPhone", "सहायता नंबर: $supportPhone", "مدد کا نمبر: $supportPhone", "رقم الدعم: $supportPhone"))
                         if (maintenanceMode) Text(appText(appLanguage, "রক্ষণাবেক্ষণ অবস্থা চালু আছে।", "Maintenance mode is on.", "रखरखाव मोड चालू है।", "مرمت کا موڈ فعال ہے۔", "وضع الصيانة مفعّل."), color = Color(0xFF8A4B08))
                         if (profile?.role == "admin") {
