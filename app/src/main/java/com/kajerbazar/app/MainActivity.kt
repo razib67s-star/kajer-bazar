@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material.icons.filled.AdminPanelSettings
@@ -566,6 +567,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     NavigationBarItem(selected = selectedPage == "home", onClick = { selectedPage = "home"; scope.launch { mainListState.animateScrollToItem(0) } }, icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("হোম") })
                     NavigationBarItem(selected = selectedPage == "people", onClick = { selectedPage = "people"; scope.launch { mainListState.animateScrollToItem(0) } }, icon = { Icon(Icons.Default.Person, contentDescription = null) }, label = { Text("বন্ধু") })
                     NavigationBarItem(selected = selectedPage == "jobs" || selectedPage == "workers", onClick = { selectedPage = "jobs"; scope.launch { mainListState.animateScrollToItem(0) } }, icon = { Icon(Icons.Default.Work, contentDescription = null) }, label = { Text("বাজার") })
+                    NavigationBarItem(selected = selectedPage == "products", onClick = { selectedPage = "products"; scope.launch { mainListState.animateScrollToItem(0) } }, icon = { Icon(Icons.Default.ShoppingBag, contentDescription = null) }, label = { Text("পণ্য") })
                     NavigationBarItem(selected = selectedPage == "media", onClick = { selectedPage = "media"; scope.launch { mainListState.animateScrollToItem(0) } }, icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null) }, label = { Text("ভিডিও") })
                     NavigationBarItem(selected = selectedPage == "profile", onClick = { selectedPage = "profile"; scope.launch { mainListState.animateScrollToItem(0) } }, icon = { Icon(Icons.Default.Person, contentDescription = null) }, label = { Text("প্রোফাইল") })
                 }
@@ -576,6 +578,14 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                 modifier = Modifier.fillMaxSize().background(Color(0xFFF3F6FA)).padding(padding).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (selectedPage == "products") item {
+                    ProductMarketplaceScreen(
+                        token = accessToken,
+                        userId = userId,
+                        onLogin = { showLogin = true },
+                        onOpenSeller = { viewedProfileId = it; selectedPage = "publicProfile"; scope.launch { mainListState.animateScrollToItem(0) } }
+                    )
+                }
                 if (selectedPage == "workers") item {
                     WorkerDirectoryScreen(token = accessToken, userId = userId, isEmployer = profile?.role == "employer", onLogin = { showLogin = true })
                 }
@@ -747,6 +757,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val tiles = listOf(
                             Triple("কাজের খবর", Color(0xFFDBEAFE), "jobs"),
+                            Triple("পণ্য বাজার", Color(0xFFFFEDD5), "products"),
                             Triple("কর্মী খুঁজুন", Color(0xFFD1FAE5), "people"),
                             Triple("কমিউনিটি", Color(0xFFFCE7F3), "community"),
                             Triple("ভিডিও", Color(0xFFEDE9FE), "media")
@@ -758,7 +769,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                 colors = CardDefaults.cardColors(containerColor = tile.second)
                             ) {
                                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                                    Text(when(tile.third) { "jobs" -> "💼"; "people" -> "👥"; "community" -> "🌐"; else -> "🎬" }, style = MaterialTheme.typography.headlineSmall)
+                                    Text(when(tile.third) { "jobs" -> "💼"; "people" -> "👥"; "community" -> "🌐"; "products" -> "🛍️"; else -> "🎬" }, style = MaterialTheme.typography.headlineSmall)
                                     Text(tile.first, fontWeight = FontWeight.Bold)
                                 }
                             }
