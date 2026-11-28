@@ -46,6 +46,9 @@ class KajerBazarFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
+        val notificationsEnabled = getSharedPreferences("kajer_bazar_preferences", Context.MODE_PRIVATE)
+            .getBoolean("notifications_enabled", true)
+        if (!notificationsEnabled) return
         val title = message.notification?.title
             ?: message.data["title"]
             ?: "কাজের বাজার"
