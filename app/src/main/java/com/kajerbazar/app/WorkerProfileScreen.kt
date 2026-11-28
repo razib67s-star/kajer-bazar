@@ -143,8 +143,14 @@ fun WorkerProfileScreen(
                     WorkerInfo("জেলা", profile.district)
                     WorkerInfo("উপজেলা", profile.upazila)
                     WorkerInfo("বর্তমান ঠিকানা", profile.currentAddress)
-                    WorkerInfo("স্থায়ী ঠিকানা", profile.permanentAddress)
-                    WorkerInfo("যোগাযোগ", profile.contactPhone)
+                    if (isOwnProfile) {
+                        WorkerInfo("স্থায়ী ঠিকানা", profile.permanentAddress)
+                        WorkerInfo("যোগাযোগ", profile.contactPhone)
+                    } else {
+                        Text("গোপনীয়তার জন্য স্থায়ী ঠিকানা ও ব্যক্তিগত ফোন নম্বর শুধু প্রোফাইল মালিক দেখতে পারবেন।",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             "কাজের নমুনা" -> Card(Modifier.fillMaxWidth()) {
@@ -157,8 +163,10 @@ fun WorkerProfileScreen(
             else -> {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (isOwnProfile) "আপনার পোস্ট" else "কর্মীর পোস্ট", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("ছবি, ভিডিও ও কাজের আপডেট এখানে দেখা যাবে।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (isOwnProfile) "আপনার পোস্ট" else "${displayName}-এর পোস্ট", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("এই প্রোফাইলের প্রকাশিত লেখা, ছবি ও ভিডিও।",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 MediaPostsSection(token = token, userId = viewerId, onLogin = onLogin, profileUserId = profileId, onOpenProfile = onOpenProfile)
