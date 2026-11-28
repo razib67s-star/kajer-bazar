@@ -104,7 +104,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        val notificationsEnabled = getSharedPreferences("kajer_bazar_preferences", MODE_PRIVATE).getBoolean("notifications_enabled", true)
+        if (notificationsEnabled && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9001)
         }
         recoveryLink = intent?.dataString
@@ -131,6 +132,11 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     var themeMenuExpanded by remember { mutableStateOf(false) }
     var appFontScale by remember { mutableStateOf(appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).getFloat("app_font_scale", 1.0f)) }
     var fontMenuExpanded by remember { mutableStateOf(false) }
+    var appNotificationsEnabled by remember { mutableStateOf(appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).getBoolean("notifications_enabled", true)) }
+    LaunchedEffect(appNotificationsEnabled) {
+        appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("notifications_enabled", appNotificationsEnabled).apply()
+    }
     LaunchedEffect(appFontScale) { appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).edit().putFloat("app_font_scale", appFontScale).apply() }
     val systemDarkTheme = isSystemInDarkTheme()
     val useDarkTheme = when (appTheme) { "dark" -> true; "light" -> false; else -> systemDarkTheme }
@@ -325,6 +331,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var selectedPage by remember { mutableStateOf("home") }
     var viewedProfileId by remember { mutableStateOf<String?>(null) }
+    val mainListState = androidx.compose.foundation.lazy.rememberLazyListState()
     BackHandler(enabled = drawerState.isOpen || showAppSettings || selectedPage != "home") {
         when {
             drawerState.isOpen -> scope.launch { drawerState.close() }
@@ -336,7 +343,6 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
             }
         }
     }
-    val mainListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             val token = accessToken
@@ -1685,7 +1691,23 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                 }
                             }
                         }
-                                                if (appAnnouncement.isNotBlank()) Text(appText(appLanguage, "সর্বশেষ ঘোষণা: $appAnnouncement", "Latest announcement: $appAnnouncement", "नवीनतम घोषणा: $appAnnouncement", "تازہ اعلان: $appAnnouncement", "آخر إعلان: $appAnnouncement"))
+                                                Divider()
+                        Text(appText(appLanguage, "নোটিফিকেশন", "Notifications", "सूचनाएं", "اطلاعات", "الإشعارات"), fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(appText(appLanguage, "অ্যাপের নোটিফিকেশন", "App notifications", "ऐप सूचनाएं", "ایپ اطلاعات", "إشعارات التطبيق"))
+                                Text(
+                                    appText(appLanguage, "কাজ, মেসেজ ও গুরুত্বপূর্ণ আপডেটের নোটিফিকেশন চালু বা বন্ধ করুন।", "Turn notifications for jobs, messages and important updates on or off.", "काम, संदेश और जरूरी अपडेट की सूचनाएं चालू या बंद करें।", "کام، پیغامات اور اہم اپ ڈیٹس کی اطلاعات آن یا آف کریں۔", "تشغيل أو إيقاف إشعارات الوظائف والرسائل والتحديثات المهمة."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(checked = appNotificationsEnabled, onCheckedChange = { appNotificationsEnabled = it })
+                        }
+                        if (appAnnouncement.isNotBlank()) Text(appText(appLanguage, "সর্বশেষ ঘোষণা: $appAnnouncement", "Latest announcement: $appAnnouncement", "नवीनतम घोषणा: $appAnnouncement", "تازہ اعلان: $appAnnouncement", "آخر إعلان: $appAnnouncement"))
                         if (supportPhone.isNotBlank()) Text(appText(appLanguage, "সহায়তা নম্বর: $supportPhone", "Support number: $supportPhone", "सहायता नंबर: $supportPhone", "مدد کا نمبر: $supportPhone", "رقم الدعم: $supportPhone"))
                         if (maintenanceMode) Text(appText(appLanguage, "রক্ষণাবেক্ষণ অবস্থা চালু আছে।", "Maintenance mode is on.", "रखरखाव मोड चालू है।", "مرمت کا موڈ فعال ہے۔", "وضع الصيانة مفعّل."), color = Color(0xFF8A4B08))
                         if (profile?.role == "admin") {
