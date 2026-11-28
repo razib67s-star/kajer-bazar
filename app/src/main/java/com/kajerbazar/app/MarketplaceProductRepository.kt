@@ -77,6 +77,34 @@ object MarketplaceProductRepository {
         }
     }
 
+    suspend fun uploadProductImage(
+        token: String, sellerId: String, bytes: ByteArray, mimeType: String, extension: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "ছবির আকার ৫ MB-এর মধ্যে হতে হবে।" }
+            require(mimeType in setOf("image/jpeg", "image/png", "image/webp")) { "শুধু JPG, PNG অথবা WebP ছবি ব্যবহার করুন।" }
+            val filePath = "${sellerId}/${System.currentTimeMillis()}.${extension}"
+            val path = "/storage/v1/object/marketplace-products/${filePath}"
+            val conn = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + path).openConnection() as HttpURLConnection)
+            try {
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 20000
+                conn.readTimeout = 20000
+                conn.doOutput = true
+                conn.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+                conn.setRequestProperty("Authorization", "Bearer ${token}")
+                conn.setRequestProperty("Content-Type", mimeType)
+                conn.setRequestProperty("x-upsert", "false")
+                conn.outputStream.use { it.write(bytes) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) error("পণ্যের ছবি আপলোড হয়নি (${code}): ${response}")
+                filePath
+            } finally { conn.disconnect() }
+        }
+    }
+
     suspend fun create(
         token: String, sellerId: String, title: String, description: String,
         category: String, priceTaka: Long, district: String, upazila: String, imagePath: String = ""
