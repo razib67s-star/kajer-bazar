@@ -1,0 +1,98 @@
+package com.kajerbazar.app
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+object MarketplaceProductRepository {
+    data class Product(
+        val id: String, val sellerId: String, val title: String, val description: String,
+        val category: String, val pricePaisa: Long, val district: String, val upazila: String,
+        val status: String, val createdAt: String, val sellerName: String
+    )
+
+    private fun enc(value: String) = URLEncoder.encode(value, "UTF-8")
+
+    private fun request(path: String, token: String?, method: String = "GET", body: JSONObject? = null): Pair<Int, String> {
+        val conn = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + path).openConnection() as HttpURLConnection)
+        try {
+            conn.connectTimeout = 15000
+            conn.readTimeout = 20000
+            conn.requestMethod = method
+            conn.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            if (!token.isNullOrBlank()) conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("Prefer", "return=minimal")
+                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            val status = conn.responseCode
+            val stream = if (status in 200..299) conn.inputStream else conn.errorStream
+            return status to (stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+        } finally { conn.disconnect() }
+    }
+
+    suspend fun list(token: String?, sellerId: String? = null): Result<List<Product>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val ownerFilter = if (sellerId.isNullOrBlank()) "" else "&seller_id=eq.${enc(sellerId)}"
+            val (status, body) = request(
+                "/rest/v1/marketplace_products?select=id,seller_id,title,description,category,price_paisa,district,upazila,status,created_at&status=eq.published&order=created_at.desc&limit=100$ownerFilter",
+                token
+            )
+            if (status !in 200..299) error("পণ্য লোড হয়নি ($status): $body")
+            val rows = JSONArray(body)
+            val sellerIds = (0 until rows.length()).map { rows.getJSONObject(it).optString("seller_id") }.distinct()
+            val names = if (sellerIds.isEmpty()) emptyMap() else {
+                val filter = sellerIds.joinToString(",") { it }
+                val (profileStatus, profileBody) = request(
+                    "/rest/v1/profiles?select=id,full_name&id=in.($filter)", token
+                )
+                if (profileStatus !in 200..299) emptyMap() else {
+                    val profiles = JSONArray(profileBody)
+                    (0 until profiles.length()).associate {
+                        val row = profiles.getJSONObject(it)
+                        row.optString("id") to row.optString("full_name", "বিক্রেতা")
+                    }
+                }
+            }
+            (0 until rows.length()).map { i ->
+                val row = rows.getJSONObject(i)
+                val seller = row.optString("seller_id")
+                Product(
+                    row.optString("id"), seller, row.optString("title"), row.optString("description"),
+                    row.optString("category"), row.optLong("price_paisa"), row.optString("district"),
+                    row.optString("upazila"), row.optString("status"), row.optString("created_at"),
+                    names[seller].orEmpty().ifBlank { "বিক্রেতা" }
+                )
+            }
+        }
+    }
+
+    suspend fun create(
+        token: String, sellerId: String, title: String, description: String,
+        category: String, priceTaka: Long, district: String, upazila: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanTitle = title.trim()
+            require(cleanTitle.length in 2..100) { "পণ্যের নাম ২ থেকে ১০০ অক্ষরের মধ্যে লিখুন।" }
+            require(priceTaka >= 0 && priceTaka <= 100000000) { "সঠিক দাম লিখুন।" }
+            require(district.trim().isNotEmpty()) { "জেলার নাম লিখুন।" }
+            val json = JSONObject()
+                .put("seller_id", sellerId)
+                .put("title", cleanTitle)
+                .put("description", description.trim().take(2000))
+                .put("category", category.trim().ifBlank { "অন্যান্য" })
+                .put("price_paisa", priceTaka * 100)
+                .put("district", district.trim().take(80))
+                .put("upazila", upazila.trim().take(80))
+            val (status, body) = request("/rest/v1/marketplace_products", token, "POST", json)
+            if (status !in 200..299) error("পণ্য প্রকাশ হয়নি ($status): $body")
+        }
+    }
+}
