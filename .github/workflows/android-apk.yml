@@ -53,6 +53,19 @@ jobs:
           echo "$MANIFEST" | grep -q 'KajerBazarFirebaseMessagingService'
           echo "$MANIFEST" | grep -q 'com.google.firebase.MESSAGING_EVENT'
 
+
+      - name: Launch APK on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -n com.kajerbazar.app/.MainActivity
+            adb shell sleep 10
+            adb shell dumpsys activity activities | grep -q 'com.kajerbazar.app'
+
       - name: Prepare clearly named APK
         run: |
           mkdir -p dist
