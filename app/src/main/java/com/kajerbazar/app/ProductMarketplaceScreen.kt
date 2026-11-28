@@ -1,6 +1,13 @@
 package com.kajerbazar.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -29,6 +36,37 @@ fun ProductMarketplaceScreen(
     var district by remember { mutableStateOf("") }
     var upazila by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
+    var productImagePath by remember { mutableStateOf("") }
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    val appContext = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            selectedImageUri = uri
+            val auth = token
+            val seller = userId
+            if (auth.isNullOrBlank() || seller.isNullOrBlank()) onLogin()
+            else scope.launch {
+                saving = true
+                val mime = appContext.contentResolver.getType(uri).orEmpty()
+                val ext = when (mime.lowercase()) { "image/png" -> "png"; "image/webp" -> "webp"; "image/jpeg", "image/jpg" -> "jpg"; else -> "" }
+                val uploaded = runCatching {
+                    require(ext.isNotBlank()) { "JPG, PNG অথবা WebP ছবি নির্বাচন করুন।" }
+                    val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("ছবি পড়া যায়নি।")
+                    }
+                    MarketplaceProductRepository.uploadProductImage(auth, seller, bytes, mime, ext).getOrThrow()
+                }
+                saving = false
+                if (uploaded.isSuccess) {
+                    productImagePath = uploaded.getOrThrow()
+                    status = "ছবি আপলোড হয়েছে। এখন বিজ্ঞাপন প্রকাশ করুন।"
+                } else {
+                    productImagePath = ""
+                    status = uploaded.exceptionOrNull()?.message ?: "ছবি আপলোড ব্যর্থ।"
+                }
+            }
+        }
+    }
 
     fun refresh() {
         scope.launch {
@@ -61,6 +99,8 @@ fun ProductMarketplaceScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("নতুন পণ্য প্রকাশ", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(if (selectedImageUri != null) "ছবি পরিবর্তন করুন" else "＋ পণ্যের ছবি যোগ করুন (ঐচ্ছিক)") }
+                    selectedImageUri?.let { picked -> AsyncImage(model = picked, contentDescription = "নির্বাচিত পণ্যের ছবি", modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp))) }
                     OutlinedTextField(title, { title = it.take(100) }, modifier = Modifier.fillMaxWidth(),
                         label = { Text("পণ্যের নাম") }, singleLine = true)
                     OutlinedTextField(description, { description = it.take(2000) }, modifier = Modifier.fillMaxWidth(),
@@ -82,10 +122,10 @@ fun ProductMarketplaceScreen(
                                 saving = true
                                 val amount = price.toLongOrNull()
                                 val result = if (amount == null) Result.failure(IllegalArgumentException("সঠিক দাম লিখুন।"))
-                                    else MarketplaceProductRepository.create(auth, uid, title, description, category, amount, district, upazila)
+                                    else MarketplaceProductRepository.create(auth, uid, title, description, category, amount, district, upazila, productImagePath)
                                 saving = false
                                 if (result.isSuccess) {
-                                    title = ""; description = ""; price = ""; district = ""; upazila = ""
+                                    title = ""; description = ""; price = ""; district = ""; upazila = ""; productImagePath = ""; selectedImageUri = null
                                     showForm = false
                                     status = "আপনার পণ্যের বিজ্ঞাপন প্রকাশ হয়েছে।"
                                     refresh()
@@ -94,7 +134,7 @@ fun ProductMarketplaceScreen(
                         },
                         enabled = !saving && title.trim().length >= 2 && price.isNotBlank() && district.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (saving) "প্রকাশ হচ্ছে…" else "বিজ্ঞাপন প্রকাশ করুন") }
+                    ) { Text(if (saving) "আপলোড/প্রকাশ হচ্ছে…" else "বিজ্ঞাপন প্রকাশ করুন") }
                 }
             }
         }
@@ -113,6 +153,7 @@ fun ProductMarketplaceScreen(
         products.forEach { product ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (product.imageUrl.isNotBlank()) AsyncImage(model = product.imageUrl, contentDescription = product.title, modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).clip(RoundedCornerShape(12.dp)))
                     Text(product.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     if (product.description.isNotBlank()) Text(product.description)
                     Text(product.category, style = MaterialTheme.typography.labelMedium,
