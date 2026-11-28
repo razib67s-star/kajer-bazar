@@ -47,7 +47,8 @@ object MediaRepository {
                 require(bytes.isNotEmpty()) { "ফাইলটি খালি।" }
                 val ext = when (mime.lowercase()) {
                     "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"
-                    "video/mp4" -> "mp4"; "video/quicktime" -> "mov"; "video/3gpp" -> "3gp"
+                    "image/gif" -> "gif"; "image/bmp" -> "bmp"; "image/heic" -> "heic"; "image/heif" -> "heif"; "image/avif" -> "avif"
+                    "video/mp4" -> "mp4"; "video/quicktime" -> "mov"; "video/3gpp" -> "3gp"; "video/webm" -> "webm"
                     else -> error("এই ফাইলের ফরম্যাট সমর্থিত নয়।")
                 }
                 val type = if (mime.startsWith("video/")) "video" else "image"
