@@ -153,8 +153,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         }
     }
 
-    // Switching between worker profiles must reload the selected author's posts.
-    LaunchedEffect(token, userId, profileUserId) { refresh() }
+    LaunchedEffect(token, userId) { refresh() }
     val entries = buildList {
         jobs.forEach { add(NewsFeedEntry(it.createdAt, "job", job = it)) }
         posts.forEach { add(NewsFeedEntry(it.createdAt, it.mediaType, post = it)) }
@@ -386,7 +385,8 @@ fun MediaPostsSection(token: String?, userId: String?, onLogin: () -> Unit, prof
             loading = false
         }
     }
-    LaunchedEffect(token, userId) { refresh() }
+    // Reload this section whenever the viewed worker profile changes.
+    LaunchedEffect(token, userId, profileUserId) { refresh() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         HorizontalDivider()
         Text(if (profileUserId == userId) "আমার পোস্ট" else "এই প্রোফাইলের পোস্ট", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
