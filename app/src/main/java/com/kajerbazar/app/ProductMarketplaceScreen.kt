@@ -1,0 +1,133 @@
+package com.kajerbazar.app
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+@Composable
+fun ProductMarketplaceScreen(
+    token: String?,
+    userId: String?,
+    onLogin: () -> Unit,
+    onOpenSeller: (String) -> Unit = {}
+) {
+    val scope = rememberCoroutineScope()
+    var products by remember { mutableStateOf<List<MarketplaceProductRepository.Product>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var showForm by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("অন্যান্য") }
+    var price by remember { mutableStateOf("") }
+    var district by remember { mutableStateOf("") }
+    var upazila by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+
+    fun refresh() {
+        scope.launch {
+            loading = true
+            val result = MarketplaceProductRepository.list(token)
+            products = result.getOrNull().orEmpty()
+            status = if (result.isFailure) result.exceptionOrNull()?.message ?: "পণ্য লোড হয়নি।"
+                else "বাংলাদেশের প্রকাশিত পণ্য"
+            loading = false
+        }
+    }
+
+    LaunchedEffect(token, userId) { refresh() }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("কেনাবেচার বাজার", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("পণ্য দেখুন, নিজের পণ্য বিক্রির জন্য প্রকাশ করুন", style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = { refresh() }, enabled = !loading) { Text("রিফ্রেশ") }
+        }
+
+        Button(
+            onClick = { if (token.isNullOrBlank() || userId.isNullOrBlank()) onLogin() else showForm = !showForm },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (showForm) "ফর্ম বন্ধ করুন" else "＋ পণ্য বিক্রির বিজ্ঞাপন দিন") }
+
+        if (showForm) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("নতুন পণ্য প্রকাশ", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(title, { title = it.take(100) }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("পণ্যের নাম") }, singleLine = true)
+                    OutlinedTextField(description, { description = it.take(2000) }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("বিস্তারিত বিবরণ") }, minLines = 3)
+                    OutlinedTextField(category, { category = it.take(60) }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("বিভাগ") }, singleLine = true)
+                    OutlinedTextField(price, { price = it.filter(Char::isDigit).take(9) }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("দাম (টাকা)") }, singleLine = true)
+                    OutlinedTextField(district, { district = it.take(80) }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("জেলা") }, singleLine = true)
+                    OutlinedTextField(upazila, { upazila = it.take(80) }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("উপজেলা") }, singleLine = true)
+                    Button(
+                        onClick = {
+                            val auth = token
+                            val uid = userId
+                            if (auth.isNullOrBlank() || uid.isNullOrBlank()) onLogin()
+                            else scope.launch {
+                                saving = true
+                                val amount = price.toLongOrNull()
+                                val result = if (amount == null) Result.failure(IllegalArgumentException("সঠিক দাম লিখুন।"))
+                                    else MarketplaceProductRepository.create(auth, uid, title, description, category, amount, district, upazila)
+                                saving = false
+                                if (result.isSuccess) {
+                                    title = ""; description = ""; price = ""; district = ""; upazila = ""
+                                    showForm = false
+                                    status = "আপনার পণ্যের বিজ্ঞাপন প্রকাশ হয়েছে।"
+                                    refresh()
+                                } else status = result.exceptionOrNull()?.message ?: "পণ্য প্রকাশ হয়নি।"
+                            }
+                        },
+                        enabled = !saving && title.trim().length >= 2 && price.isNotBlank() && district.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (saving) "প্রকাশ হচ্ছে…" else "বিজ্ঞাপন প্রকাশ করুন") }
+                }
+            }
+        }
+
+        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.labelSmall)
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (!loading && products.isEmpty()) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(22.dp)) {
+                    Text("এখনো কোনো পণ্য প্রকাশ করা হয়নি।", fontWeight = FontWeight.SemiBold)
+                    Text("প্রথম বিক্রেতা হিসেবে আপনার পণ্য প্রকাশ করতে পারেন।",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        products.forEach { product ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(product.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    if (product.description.isNotBlank()) Text(product.description)
+                    Text(product.category, style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text("৳${product.pricePaisa / 100}", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("📍 ${product.district}${if (product.upazila.isNotBlank()) ", ${product.upazila}" else ""}",
+                        style = MaterialTheme.typography.bodySmall)
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("বিক্রেতা: ${product.sellerName}", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { onOpenSeller(product.sellerId) }) { Text("প্রোফাইল দেখুন") }
+                    }
+                }
+            }
+        }
+    }
+}
