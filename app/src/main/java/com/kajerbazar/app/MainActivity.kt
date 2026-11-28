@@ -365,12 +365,12 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                         else -> ""
                     }
                     val result = runCatching {
-                        require(extension.isNotBlank()) { "শুধু JPG, PNG অথবা WebP ছবি নির্বাচন করুন।" }
+                        require(extension.isNotBlank()) { "সমর্থিত ছবি: JPG, PNG, WebP, GIF, BMP, HEIC, HEIF ও AVIF।" }
                         val bytes = withContext(Dispatchers.IO) {
                             appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                                 ?: error("ছবিটি পড়া যায়নি।")
                         }
-                        require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "কভার ছবির আকার ৫ MB-এর মধ্যে হতে হবে।" }
+                        require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "কভার ছবির আকার ১০ MB-এর মধ্যে হতে হবে।" }
                         val url = MarketplaceRepository.uploadCoverPhoto(token, id, bytes, mime, extension)
                         val saved = MarketplaceRepository.updateCoverPhoto(token, url)
                         if (!saved.isSuccess) throw (saved.exceptionOrNull() ?: IllegalStateException("কভার ছবি সংরক্ষণ হয়নি।"))
