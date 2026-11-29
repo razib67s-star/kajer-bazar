@@ -353,7 +353,8 @@ private fun CommunityPageFeedCard(post: CommunityPagesRepository.PagePost) {
                     Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text("▣") }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(post.pageName.ifBlank { "কমিউনিটি পেজ" }, translate = false, fontWeight = FontWeight.Bold)
+                    if (post.pageName.isBlank()) Text("কমিউনিটি পেজ", fontWeight = FontWeight.Bold)
+                    else Text(post.pageName, translate = false, fontWeight = FontWeight.Bold)
                     Text(post.createdAt.take(16).replace("T", " "),
                         style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                 }
@@ -427,7 +428,8 @@ private fun MediaPostCard(
                 }
                 Column(Modifier.weight(1f)) {
                     TextButton(onClick = { onOpenProfile(post.userId) }, contentPadding = PaddingValues(0.dp)) {
-                        Text(post.authorName.ifBlank { "ব্যবহারকারী" }, translate = false, fontWeight = FontWeight.Bold)
+                        if (post.authorName.isBlank()) Text("ব্যবহারকারী", fontWeight = FontWeight.Bold)
+                        else Text(post.authorName, translate = false, fontWeight = FontWeight.Bold)
                     }
                     Text(post.createdAt.take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                 }
