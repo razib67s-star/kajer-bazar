@@ -37,12 +37,18 @@ fun WorkerProfileScreen(
     var selectedTab by remember(profileId) { mutableStateOf("পোস্ট") }
     val area = listOf(profile.upazila, profile.district).filter { it.isNotBlank() }.joinToString(", ")
     val displayName = profile.fullName.ifBlank { "নাম যোগ করা হয়নি" }
+    val workSummary = listOf(profile.workType, profile.skills).filter { it.isNotBlank() }.joinToString(" · ")
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(2.dp)) {
+        Card(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        ) {
             Column {
+                // Facebook-inspired cover area with a clear profile identity.
                 Box(
-                    Modifier.fillMaxWidth().height(190.dp).background(
+                    Modifier.fillMaxWidth().height(205.dp).background(
                         Brush.linearGradient(listOf(Color(0xFF0B5B50), Color(0xFF168B78), Color(0xFFB8E5D8)))
                     )
                 ) {
@@ -53,78 +59,151 @@ fun WorkerProfileScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
-                        Box(Modifier.fillMaxSize().background(Color(0x55000000)))
-                    }
-                    Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("কাজের বাজার", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        Text("কর্মী পরিচিতি", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Box(Modifier.fillMaxSize().background(Color(0x33000000)))
                     }
                     if (isOwnProfile) {
                         FilledTonalButton(
                             onClick = onChangeCoverPhoto,
-                            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xDDFFFFFF), contentColor = Color(0xFF173F37))
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = Color(0xEFFFFFFF),
+                                contentColor = Color(0xFF173F37)
+                            )
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("কভার ফটো পরিবর্তন")
+                            Text("কভার ছবি বদলান")
                         }
                     }
                 }
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                         Box(
-                            Modifier.padding(top = 0.dp).size(108.dp).offset(y = (-24).dp)
-                                .clip(CircleShape).background(Color.White).padding(4.dp),
+                            Modifier.padding(top = 0.dp).size(112.dp).offset(y = (-30).dp)
+                                .clip(CircleShape).background(MaterialTheme.colorScheme.surface).padding(4.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             if (profile.avatarUrl.isNotBlank()) {
-                                AsyncImage(profile.avatarUrl, contentDescription = "কর্মীর প্রোফাইল ছবি",
-                                    modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                AsyncImage(
+                                    model = profile.avatarUrl,
+                                    contentDescription = "কর্মীর প্রোফাইল ছবি",
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
                             } else {
-                                Surface(Modifier.fillMaxSize(), shape = CircleShape, color = Color(0xFFE7F2EF)) {
+                                Surface(
+                                    Modifier.fillMaxSize(),
+                                    shape = CircleShape,
+                                    color = Color(0xFFE7F2EF)
+                                ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(56.dp), tint = Color(0xFF126B5A))
+                                        Icon(
+                                            Icons.Default.Person,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(58.dp),
+                                            tint = Color(0xFF126B5A)
+                                        )
                                     }
                                 }
                             }
                         }
-                        Column(Modifier.weight(1f).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            if (profile.fullName.isBlank()) Text("নাম যোগ করা হয়নি", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            else Text(displayName, translate = false, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("কর্মী · কাজপ্রার্থী", color = Color(0xFF126B5A), fontWeight = FontWeight.SemiBold)
+                        Column(
+                            Modifier.weight(1f).padding(bottom = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                displayName,
+                                translate = false,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Surface(
+                                color = Color(0xFFE5F3EF),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    "কর্মী · কাজপ্রার্থী",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    color = Color(0xFF126B5A),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
+
                     if (area.isNotBlank()) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                            Text(area, translate = false, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                area,
+                                translate = false,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
-                    val workSummary = listOf(profile.workType, profile.skills).filter { it.isNotBlank() }.joinToString(" · ")
-                    if (workSummary.isBlank()) {
-                        Text("আপনার কাজের দক্ষতা ও পরিচিতি", style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Text(workSummary, translate = false, style = MaterialTheme.typography.bodyMedium)
+
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("কাজের পরিচিতি", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            if (workSummary.isBlank()) {
+                                Text("কাজের ধরন ও দক্ষতা এখনো যোগ করা হয়নি।", style = MaterialTheme.typography.bodyMedium)
+                            } else {
+                                Text(workSummary, translate = false, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
                     }
+
                     ProfileFollowCard(token = token, viewerId = viewerId, profileId = profileId, onLogin = onLogin)
+
                     if (isOwnProfile) {
-                        Button(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = onEdit,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
                             Icon(Icons.Default.Edit, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text("প্রোফাইল সম্পাদনা করুন")
                         }
                     }
+
                     HorizontalDivider()
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         listOf("পোস্ট", "সম্পর্কে", "কাজের নমুনা").forEach { tab ->
                             val active = selectedTab == tab
                             TextButton(
                                 onClick = { selectedTab = tab },
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.textButtonColors(contentColor = if (active) Color(0xFF126B5A) else MaterialTheme.colorScheme.onSurfaceVariant)
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = if (active) Color(0xFF126B5A) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             ) {
-                                Text(tab, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                                Text(tab, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                             }
                         }
                     }
@@ -135,7 +214,7 @@ fun WorkerProfileScreen(
         }
 
         when (selectedTab) {
-            "সম্পর্কে" -> Card(Modifier.fillMaxWidth()) {
+            "সম্পর্কে" -> Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("ব্যক্তিগত ও কাজের তথ্য", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     WorkerInfo("কাজের ধরন", profile.workType)
@@ -150,13 +229,15 @@ fun WorkerProfileScreen(
                         WorkerInfo("স্থায়ী ঠিকানা", profile.permanentAddress)
                         WorkerInfo("যোগাযোগ", profile.contactPhone)
                     } else {
-                        Text("গোপনীয়তার জন্য স্থায়ী ঠিকানা ও ব্যক্তিগত ফোন নম্বর শুধু প্রোফাইল মালিক দেখতে পারবেন।",
+                        Text(
+                            "গোপনীয়তার জন্য স্থায়ী ঠিকানা ও ব্যক্তিগত ফোন নম্বর শুধু প্রোফাইল মালিক দেখতে পারবেন।",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
-            "কাজের নমুনা" -> Card(Modifier.fillMaxWidth()) {
+            "কাজের নমুনা" -> Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("কাজের নমুনা ও পোর্টফোলিও", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     if (profile.portfolio.isBlank()) Text("এখনো কোনো কাজের নমুনা যোগ করা হয়নি।")
@@ -165,20 +246,31 @@ fun WorkerProfileScreen(
                 }
             }
             else -> {
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (isOwnProfile) "আপনার পোস্ট" else "${displayName}-এর পোস্ট", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("এই প্রোফাইলের প্রকাশিত লেখা, ছবি ও ভিডিও।",
+                        Text(
+                            if (isOwnProfile) "আপনার পোস্ট" else "${displayName}-এর পোস্ট",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "এই প্রোফাইলের প্রকাশিত লেখা, ছবি ও ভিডিও।",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
-                MediaPostsSection(token = token, userId = viewerId, onLogin = onLogin, profileUserId = profileId, onOpenProfile = onOpenProfile)
+                MediaPostsSection(
+                    token = token,
+                    userId = viewerId,
+                    onLogin = onLogin,
+                    profileUserId = profileId,
+                    onOpenProfile = onOpenProfile
+                )
             }
         }
     }
 }
-
 @Composable
 private fun WorkerInfo(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
