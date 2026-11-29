@@ -101,10 +101,12 @@ fun WorkerProfileScreen(
                             Text(area, translate = false, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Text(
-                        listOf(profile.workType, profile.skills).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "আপনার কাজের দক্ষতা ও পরিচিতি" },
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    val workSummary = listOf(profile.workType, profile.skills).filter { it.isNotBlank() }.joinToString(" · ")
+                    if (workSummary.isBlank()) {
+                        Text("আপনার কাজের দক্ষতা ও পরিচিতি", style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Text(workSummary, translate = false, style = MaterialTheme.typography.bodyMedium)
+                    }
                     ProfileFollowCard(token = token, viewerId = viewerId, profileId = profileId, onLogin = onLogin)
                     if (isOwnProfile) {
                         Button(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
