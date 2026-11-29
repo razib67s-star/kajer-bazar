@@ -512,6 +512,12 @@ fun translateAppUiText(value: String, language: String): String {
     val translation = appUiTranslations[value]
     if (translation != null) return translation[when(language) { "en" -> 0; "hi" -> 1; "ur" -> 2; else -> 3 }]
     // Translate common dynamic labels while preserving user-generated values and counts.
+    Regex("^নতুন (\\d+)$").matchEntire(value)?.let { return "New ${it.groupValues[1]}" }
+    Regex("^(\\d+)টি ছবি$").matchEntire(value)?.let { return "${it.groupValues[1]} photos" }
+    Regex("^(\\d+) মন্তব্য$").matchEntire(value)?.let { return "${it.groupValues[1]} comments" }
+    Regex("^সংরক্ষিত কর্মী \\((\\d+)\\)$").matchEntire(value)?.let { return "Saved workers (${it.groupValues[1]})" }
+    Regex("^সংরক্ষিত কাজ দেখুন \\((\\d+)\\)$").matchEntire(value)?.let { return "View saved jobs (${it.groupValues[1]})" }
+    Regex("^দেখানো হচ্ছে: (\\d+)টি কাজ$").matchEntire(value)?.let { return "Showing ${it.groupValues[1]} jobs" }
     // Translate count-based like labels without changing the numeric count.
     Regex("^(\\d+) লাইক$").matchEntire(value)?.let { match ->
         val count = match.groupValues[1]
@@ -524,10 +530,27 @@ fun translateAppUiText(value: String, language: String): String {
     }
     val dynamicPrefixes = listOf(
         "অপঠিত মেসেজ: " to listOf("Unread messages: ", "अपठित संदेश: ", "غیر پڑھے پیغامات: ", "رسائل غير مقروءة: "),
-        "মোট " to listOf("Total ", "कुल ", "کل ", "الإجمالي "),
+        "ঘোষণা: " to listOf("Announcement: ", "घोषणा: ", "اعلان: ", "إعلان: "),
+        "দেখানো হচ্ছে: " to listOf("Showing: ", "दिखाया जा रहा है: ", "دکھایا جا رہا ہے: ", "يتم العرض: "),
+        "অপেক্ষমাণ কাজ: " to listOf("Pending jobs: ", "लंबित नौकरियाँ: ", "زیر التوا کام: ", "الوظائف المعلقة: "),
+        "কাজদাতা আবেদন: " to listOf("Employer applications: ", "नियोक्ता आवेदन: ", "آجر کی درخواستیں: ", "طلبات أصحاب العمل: "),
+        "লগইন করা অ্যাকাউন্ট: " to listOf("Logged-in account: ", "लॉग-इन खाता: ", "لاگ اِن اکاؤنٹ: ", "الحساب المسجل: "),
+        "আবেদন: " to listOf("Application: ", "आवेदन: ", "درخواست: ", "الطلب: "),
+        "কাজের ধরন: " to listOf("Work type: ", "काम का प्रकार: ", "کام کی قسم: ", "نوع العمل: "),
+        "দক্ষতা: " to listOf("Skills: ", "कौशल: ", "مہارتیں: ", "المهارات: "),
+        "অভিজ্ঞতা: " to listOf("Experience: ", "अनुभव: ", "تجربہ: ", "الخبرة: "),
+        "কাজের সময়: " to listOf("Availability: ", "काम का समय: ", "کام کے اوقات: ", "ساعات العمل: "),
+        "প্রত্যাশিত মজুরি: " to listOf("Expected wage: ", "अपेक्षित मज़दूरी: ", "متوقع اجرت: ", "الأجر المتوقع: "),
+        "আবেদন বার্তা: " to listOf("Application message: ", "आवेदन संदेश: ", "درخواست کا پیغام: ", "رسالة الطلب: "),
+        "আবেদনের অবস্থা: " to listOf("Application status: ", "आवेदन की स्थिति: ", "درخواست کی حالت: ", "حالة الطلب: "),
+        "ভূমিকা: " to listOf("Role: ", "भूमिका: ", "کردار: ", "الدور: "),
+        "মোবাইল: " to listOf("Mobile: ", "मोबाइल: ", "موبائل: ", "الهاتف: "),
+        "পেজ: " to listOf("Page: ", "पेज: ", "صفحہ: ", "الصفحة: "),
+        "সহায়তা দলের উত্তর: " to listOf("Support team reply: ", "सहायता टीम का जवाब: ", "سپورٹ ٹیم کا جواب: ", "رد فريق الدعم: "),
+        "বিক্রেতা: " to listOf("Seller: ", "विक्रेता: ", "فروخت کنندہ: ", "البائع: "),
         "বিষয়: " to listOf("Subject: ", "विषय: ", "موضوع: ", "الموضوع: "),
         "অবস্থা: " to listOf("Status: ", "स्थिति: ", "حالت: ", "الحالة: "),
-        "বিক্রেতা: " to listOf("Seller: ", "विक्रेता: ", "فروخت کنندہ: ", "البائع: "),
+        "মোট " to listOf("Total ", "कुल ", "کل ", "الإجمالي "),
         "মজুরি: " to listOf("Wage: ", "मज़दूरी: ", "اجرت: ", "الأجر: ")
     )
     dynamicPrefixes.firstOrNull { value.startsWith(it.first) }?.let {
