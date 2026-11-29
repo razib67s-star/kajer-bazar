@@ -146,7 +146,8 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("পেজ: ${page.name}", style = MaterialTheme.typography.titleLarge)
-                    Text(page.description.ifBlank { "এই পেজের পরিচিতি যোগ করা হয়নি।" }, translate = false)
+                    if (page.description.isBlank()) Text("এই পেজের পরিচিতি যোগ করা হয়নি।")
+                    else Text(page.description, translate = false)
                     if (userId == page.ownerId) {
                         Text("আপনি এই পেজের মালিক।", color = MaterialTheme.colorScheme.primary)
                         OutlinedTextField(postText, { postText = it.take(2000) }, label = { Text("পেজ থেকে পোস্ট লিখুন") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
