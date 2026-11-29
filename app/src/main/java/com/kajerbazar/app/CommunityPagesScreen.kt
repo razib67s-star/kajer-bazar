@@ -2,6 +2,10 @@ package com.kajerbazar.app
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -111,13 +115,32 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
         if (pages.isEmpty()) Text("আপনার বা অন্যদের পেজ এখানে দেখা যাবে।", style = MaterialTheme.typography.bodyMedium)
         pages.forEach { page ->
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(page.name, translate = false, style = MaterialTheme.typography.titleMedium)
-                    if (page.category.isBlank()) Text("সাধারণ", style = MaterialTheme.typography.bodySmall)
-                    else Text(page.category, translate = false, style = MaterialTheme.typography.bodySmall)
-                    Text("${page.followerCount} অনুসারী", style = MaterialTheme.typography.bodySmall)
-                    if (page.description.isNotBlank()) Text(page.description, translate = false)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (page.coverUrl.isNotBlank()) {
+                        AsyncImage(model = page.coverUrl, contentDescription = "পেজ কভার",
+                            modifier = Modifier.fillMaxWidth().height(132.dp), contentScale = ContentScale.Crop)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        if (page.avatarUrl.isNotBlank()) {
+                            AsyncImage(model = page.avatarUrl, contentDescription = "পেজ ছবি",
+                                modifier = Modifier.size(60.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                        } else {
+                            Surface(modifier = Modifier.size(60.dp), shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    Text(page.name.take(1), style = MaterialTheme.typography.headlineSmall)
+                                }
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(page.name, translate = false, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text(if (page.category.isBlank()) "সাধারণ" else page.category, translate = false, style = MaterialTheme.typography.bodySmall)
+                            Text("${page.followerCount} অনুসারী", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (page.description.isNotBlank()) Text(page.description, translate = false, modifier = Modifier.padding(horizontal = 12.dp))
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { selected = page }, enabled = selected?.id != page.id) { Text("পেজ দেখুন") }
                         if (userId != null && page.ownerId != userId) {
                             Button(
@@ -146,8 +169,30 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
 
         selected?.let { page ->
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("পেজ: ${page.name}", style = MaterialTheme.typography.titleLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (page.coverUrl.isNotBlank()) {
+                        AsyncImage(model = page.coverUrl, contentDescription = "পেজ কভার",
+                            modifier = Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Crop)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        if (page.avatarUrl.isNotBlank()) {
+                            AsyncImage(model = page.avatarUrl, contentDescription = "পেজ ছবি",
+                                modifier = Modifier.size(68.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                        } else {
+                            Surface(modifier = Modifier.size(68.dp), shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    Text(page.name.take(1), style = MaterialTheme.typography.headlineMedium)
+                                }
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(page.name, translate = false, style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("${page.followerCount} অনুসারী", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (page.description.isBlank()) Text("এই পেজের পরিচিতি যোগ করা হয়নি।")
                     else Text(page.description, translate = false)
                     if (userId == page.ownerId) {
@@ -172,8 +217,14 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                     Text("পেজের পোস্ট", style = MaterialTheme.typography.titleMedium)
                     if (posts.isEmpty()) Text("এই পেজে এখনো কোনো পোস্ট নেই।")
                     posts.forEach { post ->
-                        Text(post.body, translate = false)
-                        HorizontalDivider()
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(page.name, translate = false, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                Text(post.body, translate = false, style = MaterialTheme.typography.bodyLarge)
+                                Text(post.createdAt.take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                     }
                 }
             }
