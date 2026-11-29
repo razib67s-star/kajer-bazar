@@ -592,4 +592,88 @@ object MarketplaceRepository {
         }
     }
 
+
+    data class JobReview(
+        val id: String,
+        val jobId: String,
+        val reviewerId: String,
+        val revieweeId: String,
+        val rating: Int,
+        val reviewText: String,
+        val createdAt: String
+    )
+
+    data class ReviewCandidate(val jobId: String)
+
+    suspend fun getReviewsForProfile(token: String?, profileId: String): Result<List<JobReview>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val path = "/rest/v1/job_reviews?select=id,job_id,reviewer_id,reviewee_id,rating,review_text,created_at&reviewee_id=eq.${URLEncoder.encode(profileId, "UTF-8")}&order=created_at.desc&limit=50"
+            val (status, body) = request(path, token)
+            if (status !in 200..299) error("রিভিউ লোড হয়নি ($status): $body")
+            val rows = JSONArray(body)
+            (0 until rows.length()).map { i ->
+                rows.getJSONObject(i).let { row ->
+                    JobReview(
+                        row.optString("id"), row.optString("job_id"),
+                        row.optString("reviewer_id"), row.optString("reviewee_id"),
+                        row.optInt("rating"), row.optString("review_text"),
+                        row.optString("created_at")
+                    )
+                }
+            }
+        }
+    }
+
+    suspend fun getReviewCandidates(token: String, viewerId: String, profileId: String): Result<List<ReviewCandidate>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val viewer = URLEncoder.encode(viewerId, "UTF-8")
+            val (completionStatus, completionBody) = request(
+                "/rest/v1/completion_requests?select=job_id,worker_id,employer_id&review_status=eq.completed&or=(worker_id.eq.$viewer,employer_id.eq.$viewer)&limit=100",
+                token
+            )
+            if (completionStatus !in 200..299) error("সম্পন্ন কাজের তালিকা পাওয়া যায়নি ($completionStatus): $completionBody")
+            val completionRows = JSONArray(completionBody)
+            val eligibleJobIds = (0 until completionRows.length()).mapNotNull { i ->
+                completionRows.getJSONObject(i).let { row ->
+                    val worker = row.optString("worker_id")
+                    val employer = row.optString("employer_id")
+                    if (worker == viewerId && employer == profileId || employer == viewerId && worker == profileId) {
+                        row.optString("job_id").takeIf { it.isNotBlank() }
+                    } else null
+                }
+            }.distinct()
+            if (eligibleJobIds.isEmpty()) return@runCatching emptyList()
+            val (reviewStatus, reviewBody) = request(
+                "/rest/v1/job_reviews?select=job_id&reviewer_id=eq.$viewer&reviewee_id=eq.${URLEncoder.encode(profileId, "UTF-8")}&limit=100",
+                token
+            )
+            if (reviewStatus !in 200..299) error("আগের রিভিউ যাচাই হয়নি ($reviewStatus): $reviewBody")
+            val reviewed = JSONArray(reviewBody)
+            val reviewedIds = (0 until reviewed.length()).map { reviewed.getJSONObject(it).optString("job_id") }.toSet()
+            eligibleJobIds.filterNot { it in reviewedIds }.map { ReviewCandidate(it) }
+        }
+    }
+
+    suspend fun submitJobReview(
+        token: String,
+        reviewerId: String,
+        revieweeId: String,
+        jobId: String,
+        rating: Int,
+        reviewText: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(rating in 1..5) { "রেটিং ১ থেকে ৫-এর মধ্যে দিন।" }
+            require(reviewText.length <= 2000) { "রিভিউ ২০০০ অক্ষরের মধ্যে রাখুন।" }
+            val body = JSONObject()
+                .put("job_id", jobId)
+                .put("reviewer_id", reviewerId)
+                .put("reviewee_id", revieweeId)
+                .put("rating", rating)
+                .put("review_text", reviewText.trim())
+            val (status, response) = request("/rest/v1/job_reviews", token, "POST", body)
+            if (status !in 200..299) error("রিভিউ জমা হয়নি ($status): $response")
+        }
+    }
+
 }
