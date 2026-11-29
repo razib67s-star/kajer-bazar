@@ -316,7 +316,14 @@ private fun WorkerReviewsSection(
                     Text(if (reviews.isEmpty()) "—" else String.format(java.util.Locale.US, "%.1f", average), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Column {
                         Text(if (reviews.isEmpty()) "এখনো রেটিং নেই" else "★".repeat(kotlin.math.round(average).toInt().coerceIn(1, 5)), color = Color(0xFFE6A700))
-                        Text("${reviews.size}টি রিভিউ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val reviewCountLabel = when (LocalAppLanguage.current) {
+                            "en" -> "${reviews.size} reviews"
+                            "hi" -> "${reviews.size} समीक्षाएँ"
+                            "ur" -> "${reviews.size} جائزے"
+                            "ar" -> "${reviews.size} مراجعات"
+                            else -> "${reviews.size}টি রিভিউ"
+                        }
+                        Text(reviewCountLabel, translate = false, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -374,7 +381,10 @@ private fun JobReviewComposer(
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("সম্পন্ন কাজের জন্য রিভিউ দিন", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("কাজের রেফারেন্স: ${jobId.take(8)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("কাজের রেফারেন্স:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(jobId.take(8), translate = false, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 (1..5).forEach { value ->
                     FilterChip(
