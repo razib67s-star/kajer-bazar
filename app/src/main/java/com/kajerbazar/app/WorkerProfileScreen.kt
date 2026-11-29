@@ -191,19 +191,25 @@ fun WorkerProfileScreen(
 
                     HorizontalDivider()
                     Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf("পোস্ট", "সম্পর্কে", "কাজের নমুনা", "রেটিং").forEach { tab ->
                             val active = selectedTab == tab
-                            TextButton(
-                                onClick = { selectedTab = tab },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = if (active) Color(0xFF126B5A) else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Surface(
+                                color = if (active) Color(0xFFE5F3EF) else MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(50)
                             ) {
-                                Text(tab, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                                TextButton(
+                                    onClick = { selectedTab = tab },
+                                    modifier = Modifier.defaultMinSize(minWidth = 76.dp),
+                                    colors = ButtonDefaults.textButtonColors(
+                                        contentColor = if (active) Color(0xFF126B5A) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Text(tab, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                                }
                             }
                         }
                     }
