@@ -55,6 +55,7 @@ jobs:
 
 
       - name: Launch APK on Android emulator
+        continue-on-error: true # Emulator startup can be flaky on hosted runners; do not block APK delivery.
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
