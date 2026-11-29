@@ -1656,7 +1656,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(appText(appLanguage, "কাজের বাজার • সংস্করণ 1.4", "Kajer Bazar • Version 1.4", "काजेर बाजार • संस्करण 1.4", "کاجیر بازار • ورژن 1.4", "كاجير بازار • الإصدار 1.4"), fontWeight = FontWeight.Bold, color = Blue)
-                        Text(appText(appLanguage, "ভাষা পরিবর্তন / Language", "Language", "भाषा बदलें", "زبان تبدیل کریں", "تغيير اللغة"), fontWeight = FontWeight.SemiBold)
+                        Text(appText(appLanguage, "ভাষা পরিবর্তন", "Language", "भाषा बदलें", "زبان تبدیل کریں", "تغيير اللغة"), fontWeight = FontWeight.SemiBold)
                         Box {
                             OutlinedButton(onClick = { languageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                                 Text(when (appLanguage) { "en" -> "English"; "hi" -> "हिन्दी"; "ur" -> "اردو"; "ar" -> "العربية"; else -> "বাংলা" })
