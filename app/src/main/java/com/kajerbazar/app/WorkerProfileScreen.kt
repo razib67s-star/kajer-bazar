@@ -194,7 +194,7 @@ fun WorkerProfileScreen(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        listOf("পোস্ট", "সম্পর্কে", "কাজের নমুনা").forEach { tab ->
+                        listOf("পোস্ট", "সম্পর্কে", "কাজের নমুনা", "রেটিং").forEach { tab ->
                             val active = selectedTab == tab
                             TextButton(
                                 onClick = { selectedTab = tab },
@@ -237,6 +237,12 @@ fun WorkerProfileScreen(
                     }
                 }
             }
+            "রেটিং" -> WorkerReviewsSection(
+                token = token,
+                viewerId = viewerId,
+                profileId = profileId,
+                onLogin = onLogin
+            )
             "কাজের নমুনা" -> Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("কাজের নমুনা ও পোর্টফোলিও", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -271,6 +277,142 @@ fun WorkerProfileScreen(
         }
     }
 }
+@Composable
+private fun WorkerReviewsSection(
+    token: String?,
+    viewerId: String?,
+    profileId: String?,
+    onLogin: () -> Unit
+) {
+    var reviews by remember(profileId) { mutableStateOf<List<MarketplaceRepository.JobReview>>(emptyList()) }
+    var candidates by remember(profileId, viewerId) { mutableStateOf<List<MarketplaceRepository.ReviewCandidate>>(emptyList()) }
+    var loading by remember(profileId, viewerId) { mutableStateOf(true) }
+    var error by remember(profileId, viewerId) { mutableStateOf("") }
+    var refresh by remember(profileId) { mutableStateOf(0) }
+
+    LaunchedEffect(token, viewerId, profileId, refresh) {
+        if (profileId.isNullOrBlank()) {
+            loading = false
+            return@LaunchedEffect
+        }
+        loading = true
+        MarketplaceRepository.getReviewsForProfile(token, profileId).onSuccess { reviews = it }
+            .onFailure { error = it.message ?: "রিভিউ লোড হয়নি।" }
+        if (!token.isNullOrBlank() && !viewerId.isNullOrBlank() && viewerId != profileId) {
+            MarketplaceRepository.getReviewCandidates(token, viewerId, profileId).onSuccess { candidates = it }
+                .onFailure { error = it.message ?: "রিভিউ দেওয়ার যোগ্য কাজ যাচাই হয়নি।" }
+        } else {
+            candidates = emptyList()
+        }
+        loading = false
+    }
+
+    val average = if (reviews.isEmpty()) 0.0 else reviews.map { it.rating }.average()
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("রেটিং ও রিভিউ", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (reviews.isEmpty()) "—" else String.format(java.util.Locale.US, "%.1f", average), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Column {
+                        Text(if (reviews.isEmpty()) "এখনো রেটিং নেই" else "★".repeat(kotlin.math.round(average).toInt().coerceIn(1, 5)), color = Color(0xFFE6A700))
+                        Text("${reviews.size}টি রিভিউ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+
+        if (token.isNullOrBlank()) {
+            OutlinedButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text("রিভিউ দিতে লগইন করুন") }
+        } else {
+            candidates.forEach { candidate ->
+                JobReviewComposer(
+                    jobId = candidate.jobId,
+                    token = token,
+                    viewerId = viewerId.orEmpty(),
+                    revieweeId = profileId.orEmpty(),
+                    onSubmitted = { refresh++ }
+                )
+            }
+        }
+
+        if (reviews.isEmpty() && !loading) {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Text("এই প্রোফাইলে এখনো কোনো রিভিউ নেই।", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            reviews.forEach { review ->
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("★".repeat(review.rating) + "☆".repeat(5 - review.rating), color = Color(0xFFE6A700), style = MaterialTheme.typography.titleMedium)
+                        if (review.reviewText.isNotBlank()) Text(review.reviewText, translate = false)
+                        Text("সম্পন্ন কাজের অংশগ্রহণকারীর রিভিউ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JobReviewComposer(
+    jobId: String,
+    token: String,
+    viewerId: String,
+    revieweeId: String,
+    onSubmitted: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var rating by remember(jobId) { mutableIntStateOf(5) }
+    var reviewText by remember(jobId) { mutableStateOf("") }
+    var busy by remember(jobId) { mutableStateOf(false) }
+    var message by remember(jobId) { mutableStateOf("") }
+
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("সম্পন্ন কাজের জন্য রিভিউ দিন", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("কাজের রেফারেন্স: ${jobId.take(8)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                (1..5).forEach { value ->
+                    FilterChip(
+                        selected = rating == value,
+                        onClick = { rating = value },
+                        label = { Text("$value ★") }
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = reviewText,
+                onValueChange = { if (it.length <= 2000) reviewText = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("আপনার অভিজ্ঞতা লিখুন") },
+                minLines = 2,
+                maxLines = 4
+            )
+            if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Button(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        MarketplaceRepository.submitJobReview(token, viewerId, revieweeId, jobId, rating, reviewText)
+                            .onSuccess { message = "রিভিউ জমা হয়েছে।"; onSubmitted() }
+                            .onFailure { message = it.message ?: "রিভিউ জমা হয়নি।" }
+                        busy = false
+                    }
+                },
+                enabled = !busy && reviewText.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text("রিভিউ জমা দিন")
+            }
+        }
+    }
+}
+
 @Composable
 private fun WorkerInfo(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
