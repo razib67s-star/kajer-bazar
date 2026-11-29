@@ -53,11 +53,12 @@ jobs:
           echo "$MANIFEST" | grep -q 'KajerBazarFirebaseMessagingService'
           echo "$MANIFEST" | grep -q 'com.google.firebase.MESSAGING_EVENT'
 
-
       - name: Launch APK on Android emulator
         id: emulator_test
         continue-on-error: true # Keep APK artifact upload available, then fail the workflow explicitly below.
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           arch: x86_64
