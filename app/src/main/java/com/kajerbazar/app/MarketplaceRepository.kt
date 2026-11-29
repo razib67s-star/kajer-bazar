@@ -18,6 +18,10 @@ object MarketplaceRepository {
         val expectedWage: String, val portfolio: String
     )
     data class Job(val id: String, val title: String, val description: String, val category: String, val district: String, val upazila: String, val wagePaisa: Long, val createdAt: String = "")
+    data class AdminContentReport(
+        val id: String, val reporterName: String, val targetType: String, val targetId: String,
+        val reason: String, val details: String, val status: String, val createdAt: String
+    )
     data class AdminProfile(
         val id: String, val fullName: String, val phone: String, val contactPhone: String,
         val district: String, val upazila: String, val role: String, val accountStatus: String
@@ -478,6 +482,28 @@ object MarketplaceRepository {
                     row.getString("district"), row.getString("upazila"))
             }
             pendingJobs to employerRequests
+        }
+    }
+
+    suspend fun adminListContentReports(token: String): Result<List<AdminContentReport>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val (status, body) = request("/rest/v1/rpc/admin_list_content_reports", token, "POST", JSONObject())
+            if (status !in 200..299) error("রিপোর্ট তালিকা পাওয়া যায়নি ($status): $body")
+            val rows = JSONArray(body)
+            (0 until rows.length()).map { i ->
+                val row = rows.getJSONObject(i)
+                AdminContentReport(row.optString("id"), row.optString("reporter_name"),
+                    row.optString("target_type"), row.optString("target_id"), row.optString("reason"),
+                    row.optString("details"), row.optString("status"), row.optString("created_at"))
+            }
+        }
+    }
+
+    suspend fun adminUpdateContentReport(token: String, reportId: String, statusValue: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val (status, body) = request("/rest/v1/rpc/admin_update_content_report", token, "POST",
+                JSONObject().put("p_report_id", reportId).put("p_status", statusValue))
+            if (status !in 200..299) error("রিপোর্ট আপডেট হয়নি ($status): $body")
         }
     }
 
