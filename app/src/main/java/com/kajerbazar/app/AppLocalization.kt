@@ -527,6 +527,7 @@ fun translateAppUiText(value: String, language: String): String {
     Regex("^সংরক্ষিত কর্মী \\((\\d+)\\)$").matchEntire(value)?.let { return "Saved workers (${it.groupValues[1]})" }
     Regex("^সংরক্ষিত কাজ দেখুন \\((\\d+)\\)$").matchEntire(value)?.let { return "View saved jobs (${it.groupValues[1]})" }
     Regex("^দেখানো হচ্ছে: (\\d+)টি কাজ$").matchEntire(value)?.let { return "Showing ${it.groupValues[1]} jobs" }
+    Regex("^(\\d+) অনুসারী$").matchEntire(value)?.let { return "${it.groupValues[1]} followers" }
     // Translate count-based like labels without changing the numeric count.
     Regex("^(\\d+) লাইক$").matchEntire(value)?.let { match ->
         val count = match.groupValues[1]
@@ -555,6 +556,11 @@ fun translateAppUiText(value: String, language: String): String {
         "ভূমিকা: " to listOf("Role: ", "भूमिका: ", "کردار: ", "الدور: "),
         "মোবাইল: " to listOf("Mobile: ", "मोबाइल: ", "موبائل: ", "الهاتف: "),
         "পেজ: " to listOf("Page: ", "पेज: ", "صفحہ: ", "الصفحة: "),
+        "কর্মী • " to listOf("Worker • ", "कर्मचारी • ", "ورکر • ", "عامل • "),
+        "কাজদাতা • " to listOf("Employer • ", "नियोक्ता • ", "آجر • ", "صاحب عمل • "),
+        "অ্যাডমিন • " to listOf("Admin • ", "एडमिन • ", "ایڈمن • ", "المسؤول • "),
+        "ব্যবহারকারী • " to listOf("User • ", "उपयोगकर्ता • ", "صارف • ", "مستخدم • "),
+        "কর্মীর মজুরি: " to listOf("Worker wage: ", "कर्मचारी मज़दूरी: ", "ورکر کی اجرت: ", "أجر العامل: "),
         "সহায়তা দলের উত্তর: " to listOf("Support team reply: ", "सहायता टीम का जवाब: ", "سپورٹ ٹیم کا جواب: ", "رد فريق الدعم: "),
         "বিক্রেতা: " to listOf("Seller: ", "विक्रेता: ", "فروخت کنندہ: ", "البائع: "),
         "বিষয়: " to listOf("Subject: ", "विषय: ", "موضوع: ", "الموضوع: "),
