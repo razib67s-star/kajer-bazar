@@ -432,6 +432,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
 
     MaterialTheme(colorScheme = if (useDarkTheme) darkColorScheme(primary = Color(0xFF90CAF9), secondary = Color(0xFF80CBC4)) else lightColorScheme(primary = Blue, secondary = Blue)) {
         CompositionLocalProvider(
+            LocalAppLanguage provides appLanguage,
             LocalLayoutDirection provides if (appLanguage == "ar" || appLanguage == "ur") LayoutDirection.Rtl else LayoutDirection.Ltr,
             LocalDensity provides Density(LocalDensity.current.density, appFontScale)
         ) {
