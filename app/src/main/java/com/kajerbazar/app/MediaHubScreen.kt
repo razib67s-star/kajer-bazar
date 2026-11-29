@@ -314,8 +314,8 @@ private fun JobNewsFeedCard(job: MarketplaceRepository.Job, token: String?, onLo
                 Text(job.category, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(job.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(job.description, style = MaterialTheme.typography.bodyMedium)
+            Text(job.title, translate = false, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(job.description, translate = false, style = MaterialTheme.typography.bodyMedium)
             Text("📍 ${job.district}${if (job.upazila.isNotBlank()) ", ${job.upazila}" else ""}",
                 style = MaterialTheme.typography.bodySmall)
             Text("মজুরি: ৳${job.wagePaisa / 100}", color = MaterialTheme.colorScheme.primary,
@@ -353,14 +353,14 @@ private fun CommunityPageFeedCard(post: CommunityPagesRepository.PagePost) {
                     Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text("▣") }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(post.pageName.ifBlank { "কমিউনিটি পেজ" }, fontWeight = FontWeight.Bold)
+                    Text(post.pageName.ifBlank { "কমিউনিটি পেজ" }, translate = false, fontWeight = FontWeight.Bold)
                     Text(post.createdAt.take(16).replace("T", " "),
                         style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                 }
                 Text("পেজ পোস্ট", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary)
             }
-            Text(post.body, style = MaterialTheme.typography.bodyLarge)
+            Text(post.body, translate = false, style = MaterialTheme.typography.bodyLarge)
             HorizontalDivider()
             TextButton(onClick = {
                 val share = Intent(Intent.ACTION_SEND).apply {
@@ -427,14 +427,14 @@ private fun MediaPostCard(
                 }
                 Column(Modifier.weight(1f)) {
                     TextButton(onClick = { onOpenProfile(post.userId) }, contentPadding = PaddingValues(0.dp)) {
-                        Text(post.authorName.ifBlank { "ব্যবহারকারী" }, fontWeight = FontWeight.Bold)
+                        Text(post.authorName.ifBlank { "ব্যবহারকারী" }, translate = false, fontWeight = FontWeight.Bold)
                     }
                     Text(post.createdAt.take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                 }
                 Text(when (post.mediaType) { "video" -> "ভিডিও"; "image" -> "ছবি"; else -> "লেখা পোস্ট" },
                 style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
-            if (post.caption.isNotBlank()) Text(post.caption, style = MaterialTheme.typography.bodyLarge)
+            if (post.caption.isNotBlank()) Text(post.caption, translate = false, style = MaterialTheme.typography.bodyLarge)
             if (post.mediaType == "video") {
                 AndroidView(factory = { ctx ->
                     VideoView(ctx).apply { setMediaController(MediaController(ctx)); setVideoURI(Uri.parse(post.url)) }
@@ -511,8 +511,8 @@ private fun MediaPostCard(
                         if (comment.authorAvatarUrl.isNotBlank()) AsyncImage(comment.authorAvatarUrl, null,
                             modifier = Modifier.size(30.dp).clip(CircleShape), contentScale = ContentScale.Crop)
                         Column(Modifier.weight(1f)) {
-                            Text(comment.authorName, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
-                            Text(comment.body, style = MaterialTheme.typography.bodyMedium)
+                            Text(comment.authorName, translate = false, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+                            Text(comment.body, translate = false, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
