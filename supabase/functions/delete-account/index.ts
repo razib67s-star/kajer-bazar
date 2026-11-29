@@ -99,6 +99,20 @@ Deno.serve(async (req: Request) => {
       if (avatarDeleteError) throw avatarDeleteError;
     }
 
+    // Remove the user's community-media uploads from Storage before deleting the auth user.
+    // media_posts rows cascade from auth.users, but Storage objects do not.
+    const { data: communityFiles, error: communityListError } = await admin.storage
+      .from("community-media").list(userId, { limit: 1000 });
+    if (communityListError) throw communityListError;
+    const communityPaths = (communityFiles ?? [])
+      .filter((file) => file.name && !file.name.endsWith("/"))
+      .map((file) => `${userId}/${file.name}`);
+    if (communityPaths.length > 0) {
+      const { error: communityDeleteError } = await admin.storage
+        .from("community-media").remove(communityPaths);
+      if (communityDeleteError) throw communityDeleteError;
+    }
+
     const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
     if (deleteError) throw deleteError;
 
