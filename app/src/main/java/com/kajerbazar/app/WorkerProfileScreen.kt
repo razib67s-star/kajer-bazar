@@ -90,7 +90,8 @@ fun WorkerProfileScreen(
                             }
                         }
                         Column(Modifier.weight(1f).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(displayName, translate = false, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            if (profile.fullName.isBlank()) Text("নাম যোগ করা হয়নি", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            else Text(displayName, translate = false, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text("কর্মী · কাজপ্রার্থী", color = Color(0xFF126B5A), fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -156,7 +157,8 @@ fun WorkerProfileScreen(
             "কাজের নমুনা" -> Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("কাজের নমুনা ও পোর্টফোলিও", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(profile.portfolio.ifBlank { "এখনো কোনো কাজের নমুনা যোগ করা হয়নি।" }, translate = false)
+                    if (profile.portfolio.isBlank()) Text("এখনো কোনো কাজের নমুনা যোগ করা হয়নি।")
+                    else Text(profile.portfolio, translate = false)
                     WorkerInfo("আগের কাজের অভিজ্ঞতা", profile.experience)
                 }
             }
@@ -179,7 +181,8 @@ fun WorkerProfileScreen(
 private fun WorkerInfo(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value.ifBlank { "তথ্য যোগ করা হয়নি" }, translate = false, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        if (value.isBlank()) Text("তথ্য যোগ করা হয়নি", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        else Text(value, translate = false, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
     }
 }
 
