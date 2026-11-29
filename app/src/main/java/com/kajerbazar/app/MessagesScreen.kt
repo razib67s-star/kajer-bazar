@@ -184,9 +184,12 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PersonAvatar(thread.person)
                         Column(Modifier.weight(1f)) {
-                            Text(thread.person.name, fontWeight = FontWeight.Bold)
-                            Text(if (thread.lastMessage.body.startsWith(MessageRepository.IMAGE_MESSAGE_PREFIX)) "📷 ছবি"
-                                else thread.lastMessage.body, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            Text(thread.person.name, translate = false, fontWeight = FontWeight.Bold)
+                            if (thread.lastMessage.body.startsWith(MessageRepository.IMAGE_MESSAGE_PREFIX)) {
+                                Text("📷 ছবি", maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                Text(thread.lastMessage.body, translate = false, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                         if (thread.unreadCount > 0) {
                             Badge { Text(thread.unreadCount.toString()) }
@@ -209,7 +212,7 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PersonAvatar(person)
                         Column(Modifier.weight(1f)) {
-                            Text(person.name, fontWeight = FontWeight.SemiBold)
+                            Text(person.name, translate = false, fontWeight = FontWeight.SemiBold)
                             Text(buildString {
                                 append(when (person.role) { "worker" -> "কর্মী"; "employer" -> "কাজদাতা"; "admin" -> "অ্যাডমিন"; else -> "ব্যবহারকারী" })
                                 if (person.district.isNotBlank()) append(" • ${person.district}")
@@ -227,7 +230,7 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                 TextButton(onClick = { selectedPerson = null; refreshInbox() }) { Text("← ইনবক্স") }
                 PersonAvatar(person)
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                    Text(person.name, fontWeight = FontWeight.Bold)
+                    Text(person.name, translate = false, fontWeight = FontWeight.Bold)
                     Text("ব্যক্তিগত কথোপকথন", style = MaterialTheme.typography.labelSmall)
                 }
                 TextButton(onClick = { refreshThread(person) }) { Text("রিফ্রেশ") }
@@ -257,7 +260,7 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                                         .clip(RoundedCornerShape(12.dp)),
                                     contentScale = ContentScale.Crop
                                 )
-                            } else Text(message.body)
+                            } else Text(message.body, translate = false)
                             Text(message.createdAt.take(16).replace("T", " "),
                                 style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                         }

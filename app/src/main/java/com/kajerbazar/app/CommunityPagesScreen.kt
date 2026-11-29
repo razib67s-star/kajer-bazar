@@ -101,8 +101,8 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                 Text("পেজ নিউজ ফিড", style = MaterialTheme.typography.titleLarge)
                 if (feedPosts.isEmpty()) Text("পেজের পোস্ট প্রকাশ হলে এখানে দেখা যাবে।")
                 feedPosts.forEach { item ->
-                    Text(item.pageName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(item.body)
+                    Text(item.pageName, translate = false, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(item.body, translate = false)
                     HorizontalDivider()
                 }
             }
@@ -112,9 +112,11 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
         pages.forEach { page ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(page.name, style = MaterialTheme.typography.titleMedium)
-                    Text(page.category.ifBlank { "সাধারণ" } + " · ${page.followerCount} অনুসারী", style = MaterialTheme.typography.bodySmall)
-                    if (page.description.isNotBlank()) Text(page.description)
+                    Text(page.name, translate = false, style = MaterialTheme.typography.titleMedium)
+                    if (page.category.isBlank()) Text("সাধারণ", style = MaterialTheme.typography.bodySmall)
+                    else Text(page.category, translate = false, style = MaterialTheme.typography.bodySmall)
+                    Text("${page.followerCount} অনুসারী", style = MaterialTheme.typography.bodySmall)
+                    if (page.description.isNotBlank()) Text(page.description, translate = false)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { selected = page }, enabled = selected?.id != page.id) { Text("পেজ দেখুন") }
                         if (userId != null && page.ownerId != userId) {
@@ -146,7 +148,8 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("পেজ: ${page.name}", style = MaterialTheme.typography.titleLarge)
-                    Text(page.description.ifBlank { "এই পেজের পরিচিতি যোগ করা হয়নি।" })
+                    if (page.description.isBlank()) Text("এই পেজের পরিচিতি যোগ করা হয়নি।")
+                    else Text(page.description, translate = false)
                     if (userId == page.ownerId) {
                         Text("আপনি এই পেজের মালিক।", color = MaterialTheme.colorScheme.primary)
                         OutlinedTextField(postText, { postText = it.take(2000) }, label = { Text("পেজ থেকে পোস্ট লিখুন") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -169,7 +172,7 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                     Text("পেজের পোস্ট", style = MaterialTheme.typography.titleMedium)
                     if (posts.isEmpty()) Text("এই পেজে এখনো কোনো পোস্ট নেই।")
                     posts.forEach { post ->
-                        Text(post.body)
+                        Text(post.body, translate = false)
                         HorizontalDivider()
                     }
                 }

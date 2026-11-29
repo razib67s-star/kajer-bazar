@@ -262,7 +262,7 @@ private val appUiTranslations = mapOf(
         "অ্যালার্ট তৈরি হয়নি।" to listOf("Alert could not be created.","अलर्ट नहीं बनाया जा सका।","الرٹ نہیں بن سکا۔","تعذر إنشاء التنبيه."),
         "ভেরিফিকেশন আবেদন জমা হয়েছে।" to listOf("Verification request submitted.","सत्यापन अनुरोध जमा किया गया।","تصدیق کی درخواست جمع ہو گئی۔","تم تقديم طلب التحقق."),
         "আবেদন জমা হয়নি।" to listOf("Application was not submitted.","आवेदन जमा नहीं हुआ।","درخواست جمع نہیں ہو سکی۔","لم يتم تقديم الطلب."),
-        "রিপোর্ট জমা হয়েছে। আমাদের টিম পর্যালোচনা করবে।" to listOf("Report submitted. Our team will review it.","रिपोर्ट जमा हो गई। हमारी टीम इसकी समीक्षा करेगी।","رپورٹ جمع ہو گئی۔ ہماری ٹیم اس کا جائزہ لے گی۔","تم إرسال البلاغ. سيراجعه فريقنا.")
+        "রিপোর্ট জমা হয়েছে। আমাদের টিম পর্যালোচনা করবে।" to listOf("Report submitted. Our team will review it.","रिपोर्ट जमा हो गई। हमारी टीम इसकी समीक्षा करेगी।","رپورٹ جمع ہو گئی۔ ہماری ٹیم اس کا جائزہ لے گی۔","تم إرسال البلاغ. سيراجعه فريقنا."),
         "● নতুন • চাপলে পঠিত হবে" to listOf("● New • Tap to mark as read","● নতুন • চাপলে পঠিত হবে","● নতুন • চাপলে পঠিত হবে","● নতুন • চাপলে পঠিত হবে"),
         "পঠিত" to listOf("Read","পঠিত","পঠিত","পঠিত"),
         "আনফলো" to listOf("Unfollow","আনফলো","আনফলো","আনফলো"),
@@ -527,6 +527,7 @@ fun translateAppUiText(value: String, language: String): String {
     Regex("^সংরক্ষিত কর্মী \\((\\d+)\\)$").matchEntire(value)?.let { return "Saved workers (${it.groupValues[1]})" }
     Regex("^সংরক্ষিত কাজ দেখুন \\((\\d+)\\)$").matchEntire(value)?.let { return "View saved jobs (${it.groupValues[1]})" }
     Regex("^দেখানো হচ্ছে: (\\d+)টি কাজ$").matchEntire(value)?.let { return "Showing ${it.groupValues[1]} jobs" }
+    Regex("^(\\d+) অনুসারী$").matchEntire(value)?.let { return "${it.groupValues[1]} followers" }
     // Translate count-based like labels without changing the numeric count.
     Regex("^(\\d+) লাইক$").matchEntire(value)?.let { match ->
         val count = match.groupValues[1]
@@ -555,6 +556,11 @@ fun translateAppUiText(value: String, language: String): String {
         "ভূমিকা: " to listOf("Role: ", "भूमिका: ", "کردار: ", "الدور: "),
         "মোবাইল: " to listOf("Mobile: ", "मोबाइल: ", "موبائل: ", "الهاتف: "),
         "পেজ: " to listOf("Page: ", "पेज: ", "صفحہ: ", "الصفحة: "),
+        "কর্মী • " to listOf("Worker • ", "कर्मचारी • ", "ورکر • ", "عامل • "),
+        "কাজদাতা • " to listOf("Employer • ", "नियोक्ता • ", "آجر • ", "صاحب عمل • "),
+        "অ্যাডমিন • " to listOf("Admin • ", "एडमिन • ", "ایڈمن • ", "المسؤول • "),
+        "ব্যবহারকারী • " to listOf("User • ", "उपयोगकर्ता • ", "صارف • ", "مستخدم • "),
+        "কর্মীর মজুরি: " to listOf("Worker wage: ", "कर्मचारी मज़दूरी: ", "ورکر کی اجرت: ", "أجر العامل: "),
         "সহায়তা দলের উত্তর: " to listOf("Support team reply: ", "सहायता टीम का जवाब: ", "سپورٹ ٹیم کا جواب: ", "رد فريق الدعم: "),
         "বিক্রেতা: " to listOf("Seller: ", "विक्रेता: ", "فروخت کنندہ: ", "البائع: "),
         "বিষয়: " to listOf("Subject: ", "विषय: ", "موضوع: ", "الموضوع: "),
@@ -586,11 +592,12 @@ fun Text(
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current
+    style: TextStyle = LocalTextStyle.current,
+    translate: Boolean = true
 ) {
     val language = LocalAppLanguage.current
     Material3Text(
-        text = translateAppUiText(text, language),
+        text = if (translate) translateAppUiText(text, language) else text,
         modifier = modifier,
         color = color,
         fontSize = fontSize,

@@ -116,7 +116,8 @@ fun PeopleDirectoryScreen(
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(person.name.ifBlank { "ব্যবহারকারী" }, fontWeight = FontWeight.Bold)
+                            if (person.name.isBlank()) Text("ব্যবহারকারী", fontWeight = FontWeight.Bold)
+                            else Text(person.name, translate = false, fontWeight = FontWeight.Bold)
                             Text(
                                 buildString {
                                     append(when (person.role) {

@@ -78,7 +78,7 @@ fun SupportCenterScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                 if (!loading && tickets.isEmpty()) Text("এখনো কোনো অভিযোগ বা সহায়তার অনুরোধ নেই।")
                 tickets.forEach { ticket ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(ticket.subject, style = MaterialTheme.typography.titleSmall)
+                        Text(ticket.subject, translate = false, style = MaterialTheme.typography.titleSmall)
                         Text("অবস্থা: " + when (ticket.status) {
                             "open" -> "নতুন"
                             "in_review" -> "পর্যালোচনায়"
@@ -86,10 +86,10 @@ fun SupportCenterScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                             "closed" -> "বন্ধ"
                             else -> ticket.status
                         }, style = MaterialTheme.typography.bodySmall)
-                        Text(ticket.body, style = MaterialTheme.typography.bodySmall)
+                        Text(ticket.body, translate = false, style = MaterialTheme.typography.bodySmall)
                         if (ticket.adminReply.isNotBlank()) {
                             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
-                                Text("সহায়তা দলের উত্তর: ${ticket.adminReply}", modifier = Modifier.padding(10.dp))
+                                Text("সহায়তা দলের উত্তর: ${ticket.adminReply}", translate = true, modifier = Modifier.padding(10.dp))
                             }
                         }
                     }
