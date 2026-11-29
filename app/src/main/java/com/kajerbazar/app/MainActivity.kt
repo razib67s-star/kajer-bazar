@@ -177,6 +177,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     var adminJobs by remember { mutableStateOf<List<MarketplaceRepository.Job>>(emptyList()) }
     var adminEmployerRequests by remember { mutableStateOf<List<MarketplaceRepository.EmployerRequest>>(emptyList()) }
     var adminProfiles by remember { mutableStateOf<List<MarketplaceRepository.AdminProfile>>(emptyList()) }
+    var adminContentReports by remember { mutableStateOf<List<MarketplaceRepository.AdminContentReport>>(emptyList()) }
     var showAdminUsersDialog by remember { mutableStateOf(false) }
     var showAdminEditDialog by remember { mutableStateOf(false) }
     var editingAdminProfile by remember { mutableStateOf<MarketplaceRepository.AdminProfile?>(null) }
@@ -1220,6 +1221,16 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                         else jobMessage = result.exceptionOrNull()?.message ?: "ব্যবহারকারী তালিকা পাওয়া যায়নি।"
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) { Text("ব্যবহারকারী পরিচালনা") }
+                                OutlinedButton(enabled = !busy, onClick = {
+                                    val token = accessToken
+                                    if (token != null) scope.launch {
+                                        busy = true
+                                        val result = MarketplaceRepository.adminListContentReports(token)
+                                        adminContentReports = result.getOrNull().orEmpty()
+                                        busy = false
+                                        jobMessage = if (result.isSuccess) "অভিযোগের তালিকা হালনাগাদ হয়েছে।" else result.exceptionOrNull()?.message ?: "অভিযোগ লোড হয়নি।"
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("অভিযোগ / রিপোর্ট পরিচালনা") }
                             }
                         }
                         Text("অ্যাডমিন পর্যালোচনা", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -1232,6 +1243,47 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                 jobMessage = if (queues.isSuccess) "পর্যালোচনা তালিকা হালনাগাদ হয়েছে।" else queues.exceptionOrNull()?.message ?: "তালিকা পাওয়া যায়নি।"
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("পর্যালোচনা তালিকা হালনাগাদ") }
+                    }
+                    item { Text("অভিযোগ / রিপোর্ট", fontWeight = FontWeight.Bold) }
+                    if (adminContentReports.isEmpty()) item { Text("এখন কোনো রিপোর্ট লোড করা হয়নি। রিপোর্ট পরিচালনা বোতামে চাপ দিয়ে তালিকা আনুন।") }
+                    items(adminContentReports, key = { "content-report-${it.id}" }) { report ->
+                        Card {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("বিষয়: ${report.targetType} • ${report.reason}", fontWeight = FontWeight.Bold)
+                                Text("রিপোর্টকারী: ${report.reporterName.ifBlank { "নাম পাওয়া যায়নি" }}")
+                                Text("আইডি: ${report.targetId}", style = MaterialTheme.typography.bodySmall)
+                                if (report.details.isNotBlank()) Text(report.details)
+                                Text("অবস্থা: " + when(report.status) { "open" -> "নতুন"; "in_review" -> "পর্যালোচনায়"; "resolved" -> "সমাধান"; "dismissed" -> "বাতিল"; else -> report.status })
+                                if (report.status == "open" || report.status == "in_review") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(onClick = {
+                                            val token = accessToken
+                                            if (token != null) scope.launch {
+                                                val res = MarketplaceRepository.adminUpdateContentReport(token, report.id, "in_review")
+                                                if (res.isSuccess) adminContentReports = adminContentReports.map { if (it.id == report.id) it.copy(status = "in_review") else it }
+                                                jobMessage = if (res.isSuccess) "রিপোর্ট পর্যালোচনায় নেওয়া হয়েছে।" else res.exceptionOrNull()?.message ?: "আপডেট ব্যর্থ"
+                                            }
+                                        }) { Text("পর্যালোচনা") }
+                                        Button(onClick = {
+                                            val token = accessToken
+                                            if (token != null) scope.launch {
+                                                val res = MarketplaceRepository.adminUpdateContentReport(token, report.id, "resolved")
+                                                if (res.isSuccess) adminContentReports = adminContentReports.map { if (it.id == report.id) it.copy(status = "resolved") else it }
+                                                jobMessage = if (res.isSuccess) "রিপোর্ট সমাধান হয়েছে।" else res.exceptionOrNull()?.message ?: "আপডেট ব্যর্থ"
+                                            }
+                                        }) { Text("সমাধান") }
+                                        OutlinedButton(onClick = {
+                                            val token = accessToken
+                                            if (token != null) scope.launch {
+                                                val res = MarketplaceRepository.adminUpdateContentReport(token, report.id, "dismissed")
+                                                if (res.isSuccess) adminContentReports = adminContentReports.map { if (it.id == report.id) it.copy(status = "dismissed") else it }
+                                                jobMessage = if (res.isSuccess) "রিপোর্ট বাতিল হয়েছে।" else res.exceptionOrNull()?.message ?: "আপডেট ব্যর্থ"
+                                            }
+                                        }) { Text("বাতিল") }
+                                    }
+                                }
+                            }
+                        }
                     }
                     item { Text("কাজ অনুমোদন", fontWeight = FontWeight.Bold) }
                     if (adminJobs.isEmpty()) item { Text("অনুমোদনের অপেক্ষায় কোনো কাজ নেই।") }
