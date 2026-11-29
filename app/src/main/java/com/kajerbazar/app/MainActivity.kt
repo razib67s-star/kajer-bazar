@@ -94,8 +94,13 @@ private fun ProfileInfoRow(label: String, value: String) {
     ) {
         Text(label, modifier = Modifier.width(116.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
-        Text(value.ifBlank { "তথ্য যোগ করা হয়নি" }, modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        if (value.isBlank()) {
+            Text("তথ্য যোগ করা হয়নি", modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        } else {
+            Text(value, translate = false, modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
@@ -443,7 +448,11 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                 ModalDrawerSheet {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("কাজের বাজার", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Blue)
-                        Text(profile?.fullName?.ifBlank { signedInAccount ?: "অতিথি ব্যবহারকারী" } ?: "অতিথি ব্যবহারকারী", translate = false)
+                        when {
+                            !profile?.fullName.isNullOrBlank() -> Text(profile!!.fullName, translate = false)
+                            !signedInAccount.isNullOrBlank() -> Text(signedInAccount!!, translate = false)
+                            else -> Text("অতিথি ব্যবহারকারী")
+                        }
                         Text(when (profile?.role) { "admin" -> "অ্যাডমিন"; "employer" -> "কাজদাতা"; "worker" -> "কর্মী"; else -> "অতিথি" }, color = Blue)
                     }
                     HorizontalDivider()
