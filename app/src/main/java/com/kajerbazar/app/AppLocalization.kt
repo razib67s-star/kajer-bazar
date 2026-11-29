@@ -271,7 +271,7 @@ fun translateAppUiText(value: String, language: String): String {
     if (translation != null) return translation[when(language) { "en" -> 0; "hi" -> 1; "ur" -> 2; else -> 3 }]
     // Translate common dynamic labels while preserving user-generated values and counts.
     // Translate count-based like labels without changing the numeric count.
-    Regex("^(\\\\d+) লাইক$").matchEntire(value)?.let { match ->
+    Regex("^(\\d+) লাইক$").matchEntire(value)?.let { match ->
         val count = match.groupValues[1]
         return when (language) {
             "en" -> "$count likes"
