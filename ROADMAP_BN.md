@@ -203,3 +203,22 @@ Draft → Pending moderation → Published → Applications → Worker selected 
 3. Media upload/feed, private messaging, saved workers, support tickets-এর RLS ও Android flow test coverage যাচাই।
 4. Auth/session instrumentation, OTP provider configuration, leaked-password protection এবং remaining security warnings triage।
 5. Android CI-র সর্বশেষ run ও artifact যাচাই; সফল artifact-কে debug/test build হিসেবেই চিহ্নিত করা।
+
+
+## স্বয়ংক্রিয় পর্যালোচনা — ২৯ নভেম্বর ২০২৬
+
+### আজকের যাচাই ও পরিবর্তন
+- GitHub-এর সাম্প্রতিক commit-এ অ্যাডমিনের জন্য content report queue এবং support ticket queue, সংশ্লিষ্ট repository/UI, এবং suspended account-এর database write restriction যুক্ত হয়েছে। এগুলো কোডে আছে; পূর্ণ end-to-end authorization test ও admin বাস্তব ব্যবহার আলাদাভাবে যাচাই বাকি।
+- Supabase project status: ACTIVE_HEALTHY; migration history-তে notification event trigger, device push token, FCM dispatch wiring, suspended-account write enforcement, admin content report queue এবং admin support ticket queue migration উপস্থিত। Migration history উপস্থিত থাকা মানে বাস্তব ফোনে push delivery সফল—এমন নয়।
+- Security Advisor: public schema-তে pg_net extension (১টি WARN), authenticated SECURITY DEFINER function callable সতর্কতা (২৩টি), এবং leaked-password protection disabled (১টি)। প্রতিটি RPC-এর body ও authorization পরীক্ষা ছাড়া permission পরিবর্তন করা হয়নি।
+- Performance Advisor: community_page_posts.author_id foreign key-তে covering index অনুপস্থিত (১টি INFO); ৪টি SELECT policy-তে multiple permissive policy WARN; unused index-গুলো INFO হওয়ায় প্রমাণ ছাড়া অপসারণ করা হয়নি।
+- Android workflow-এ emulator step আগে continue-on-error হওয়ায় emulator verification ব্যর্থ হলেও artifact upload-এর পর workflow সফল দেখাতে পারত। আজ step-টিকে id দেওয়া হয়েছে এবং artifact upload-এর পর emulator outcome পরীক্ষা করে ব্যর্থ হলে workflow fail করার gate যোগ করা হয়েছে।
+- Workflow পরিবর্তনের commit: 844a36d41e5a91227cc7aa10be7a0454c5c5db11। ফাইল পুনরায় পড়ে পরিবর্তন নিশ্চিত করা হয়েছে। এই commit-এর জন্য workflow run এখনো পাওয়া যায়নি; তাই নতুন CI pass দাবি করা হচ্ছে না।
+
+### পরবর্তী কাজ ও সীমাবদ্ধতা
+1. নতুন workflow run সম্পন্ন করে unit test, APK signature/package check, emulator install/launch এবং artifact availability যাচাই।
+2. pg_net extension public schema থেকে সরানোর আগে বর্তমান FCM/cron trigger dependency ও Supabase extension move procedure যাচাই; না বুঝে সরানো যাবে না।
+3. ২৩টি SECURITY DEFINER RPC-এর function body, fixed search_path, auth.uid()/admin check ও grants একে একে পরীক্ষা; কোনো blanket revoke নয়।
+4. community_page_posts.author_id index যোগ করার আগে migration/source schema যাচাই; চারটি RLS policy নিরাপদে consolidate করা যায় কি না test coverage-সহ দেখা।
+5. FCM বাস্তব delivery, OTP/SMS provider, encrypted session instrumentation, overdue scheduler, camera/video, messaging এবং Samsung A56 physical-device journey এখনও আলাদা acceptance test।
+6. Live payment অপরিবর্তিত/বন্ধ থাকবে; merchant approval ও ব্যবহারকারীর পৃথক অনুমোদন ছাড়া চালু নয়।
