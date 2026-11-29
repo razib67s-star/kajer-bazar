@@ -505,6 +505,15 @@ private val appUiTranslations = mapOf(
         "সংরক্ষণ করুন" to listOf("Save","সংরক্ষণ করুন","সংরক্ষণ করুন","সংরক্ষণ করুন"),
         "বাংলা" to listOf("বাংলা","বাংলা","বাংলা","বাংলা"),
         "ইংরেজি" to listOf("English","ইংরেজি","ইংরেজি","ইংরেজি"),
+        "লগইন / অ্যাকাউন্ট খুলুন" to listOf("Log in / Open account","লগইন / অ্যাকাউন্ট খুলুন","লগইন / অ্যাকাউন্ট খুলুন","লগইন / অ্যাকাউন্ট খুলুন"),
+        "📷 ছবি" to listOf("📷 Photo","📷 ছবি","📷 ছবি","📷 ছবি"),
+        "🎥 ভিডিও" to listOf("🎥 Video","🎥 ভিডিও","🎥 ভিডিও","🎥 ভিডিও"),
+        "নতুন অ্যাকাউন্ট খুলুন" to listOf("Create a new account","নতুন অ্যাকাউন্ট খুলুন","নতুন অ্যাকাউন্ট খুলুন","নতুন অ্যাকাউন্ট খুলুন"),
+        "ধরন: post, comment, job, user অথবা message" to listOf("Type: post, comment, job, user or message","ধরন: post, comment, job, user অথবা message","ধরন: post, comment, job, user অথবা message","ধরন: post, comment, job, user অথবা message"),
+        "কারণ: spam/fraud/harassment/unsafe/other" to listOf("Reason: spam/fraud/harassment/unsafe/other","কারণ: spam/fraud/harassment/unsafe/other","কারণ: spam/fraud/harassment/unsafe/other","কারণ: spam/fraud/harassment/unsafe/other"),
+        "↻ রিফ্রেশ" to listOf("↻ Refresh","↻ রিফ্রেশ","↻ রিফ্রেশ","↻ রিফ্রেশ"),
+        "উদাহরণ: কর্মীর মজুরি ১,০০০ টাকা + কমিশন ১০০ টাকা = নিয়োগকর্তার মোট ১,১০০ টাকা। কর্মী পাবেন পুরো ১,০০০ টাকা।" to listOf("Example: Worker wage BDT 1,000 + BDT 100 commission = employer total BDT 1,100. The worker receives the full BDT 1,000.","উদাহরণ: কর্মীর মজুরি ১,০০০ টাকা + কমিশন ১০০ টাকা = নিয়োগকর্তার মোট ১,১০০ টাকা। কর্মী পাবেন পুরো ১,০০০ টাকা।","উদাহরণ: কর্মীর মজুরি ১,০০০ টাকা + কমিশন ১০০ টাকা = নিয়োগকর্তার মোট ১,১০০ টাকা। কর্মী পাবেন পুরো ১,০০০ টাকা।","উদাহরণ: কর্মীর মজুরি ১,০০০ টাকা + কমিশন ১০০ টাকা = নিয়োগকর্তার মোট ১,১০০ টাকা। কর্মী পাবেন পুরো ১,০০০ টাকা।"),
+        "• অর্ডার তৈরির জন্য যাচাইকৃত নিয়োগদাতা লগইন, চলমান কাজ এবং নির্বাচিত কর্মীর আবেদন লাগবে।" to listOf("• Creating an order requires a verified employer login, an active job and the selected worker's application.","• অর্ডার তৈরির জন্য যাচাইকৃত নিয়োগদাতা লগইন, চলমান কাজ এবং নির্বাচিত কর্মীর আবেদন লাগবে।","• অর্ডার তৈরির জন্য যাচাইকৃত নিয়োগদাতা লগইন, চলমান কাজ এবং নির্বাচিত কর্মীর আবেদন লাগবে।","• অর্ডার তৈরির জন্য যাচাইকৃত নিয়োগদাতা লগইন, চলমান কাজ এবং নির্বাচিত কর্মীর আবেদন লাগবে।"),
 )
 
 fun translateAppUiText(value: String, language: String): String {
