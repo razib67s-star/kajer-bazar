@@ -178,6 +178,8 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     var adminEmployerRequests by remember { mutableStateOf<List<MarketplaceRepository.EmployerRequest>>(emptyList()) }
     var adminProfiles by remember { mutableStateOf<List<MarketplaceRepository.AdminProfile>>(emptyList()) }
     var adminContentReports by remember { mutableStateOf<List<MarketplaceRepository.AdminContentReport>>(emptyList()) }
+    var adminSupportTickets by remember { mutableStateOf<List<MarketplaceRepository.AdminSupportTicket>>(emptyList()) }
+    var adminTicketReplies by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showAdminUsersDialog by remember { mutableStateOf(false) }
     var showAdminEditDialog by remember { mutableStateOf(false) }
     var editingAdminProfile by remember { mutableStateOf<MarketplaceRepository.AdminProfile?>(null) }
@@ -1231,6 +1233,16 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                         jobMessage = if (result.isSuccess) "অভিযোগের তালিকা হালনাগাদ হয়েছে।" else result.exceptionOrNull()?.message ?: "অভিযোগ লোড হয়নি।"
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) { Text("অভিযোগ / রিপোর্ট পরিচালনা") }
+                                OutlinedButton(enabled = !busy, onClick = {
+                                    val token = accessToken
+                                    if (token != null) scope.launch {
+                                        busy = true
+                                        val result = MarketplaceRepository.adminListSupportTickets(token)
+                                        adminSupportTickets = result.getOrNull().orEmpty()
+                                        busy = false
+                                        jobMessage = if (result.isSuccess) "সহায়তার আবেদন লোড হয়েছে।" else result.exceptionOrNull()?.message ?: "সহায়তার আবেদন লোড হয়নি।"
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("সহায়তা আবেদন পরিচালনা") }
                             }
                         }
                         Text("অ্যাডমিন পর্যালোচনা", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -1281,6 +1293,51 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                             }
                                         }) { Text("বাতিল") }
                                     }
+                                }
+                            }
+                        }
+                    }
+                    item { Text("সহায়তা ও অভিযোগের আবেদন", fontWeight = FontWeight.Bold) }
+                    if (adminSupportTickets.isEmpty()) item { Text("সহায়তা আবেদন লোড করতে অ্যাডমিন বোতাম চাপুন; নতুন আবেদন থাকলে এখানে দেখাবে।") }
+                    items(adminSupportTickets, key = { "support-ticket-" + it.id }) { ticket ->
+                        Card {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(ticket.subject, fontWeight = FontWeight.Bold)
+                                Text("ব্যবহারকারী: " + ticket.userName.ifBlank { "নাম পাওয়া যায়নি" } + " • বিভাগ: " + ticket.category)
+                                Text(ticket.body)
+                                Text("অবস্থা: " + when(ticket.status) {
+                                    "open", "pending" -> "নতুন"
+                                    "in_progress" -> "চলমান"
+                                    "resolved" -> "সমাধান"
+                                    "closed" -> "বন্ধ"
+                                    else -> ticket.status
+                                })
+                                if (ticket.adminReply.isNotBlank()) Text("আগের অ্যাডমিন উত্তর: " + ticket.adminReply)
+                                OutlinedTextField(
+                                    value = adminTicketReplies[ticket.id] ?: ticket.adminReply,
+                                    onValueChange = { adminTicketReplies = adminTicketReplies + (ticket.id to it.take(3000)) },
+                                    label = { Text("অ্যাডমিন উত্তর") }, minLines = 2, maxLines = 5,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(onClick = {
+                                        val token = accessToken
+                                        if (token != null) scope.launch {
+                                            val reply = adminTicketReplies[ticket.id] ?: ticket.adminReply
+                                            val result = MarketplaceRepository.adminUpdateSupportTicket(token, ticket.id, "in_progress", reply)
+                                            if (result.isSuccess) adminSupportTickets = adminSupportTickets.map { if (it.id == ticket.id) it.copy(status = "in_progress", adminReply = reply) else it }
+                                            jobMessage = if (result.isSuccess) "আবেদনটি চলমান হিসেবে সংরক্ষণ হয়েছে।" else result.exceptionOrNull()?.message ?: "আপডেট ব্যর্থ"
+                                        }
+                                    }) { Text("চলমান") }
+                                    Button(onClick = {
+                                        val token = accessToken
+                                        if (token != null) scope.launch {
+                                            val reply = adminTicketReplies[ticket.id] ?: ticket.adminReply
+                                            val result = MarketplaceRepository.adminUpdateSupportTicket(token, ticket.id, "resolved", reply)
+                                            if (result.isSuccess) adminSupportTickets = adminSupportTickets.map { if (it.id == ticket.id) it.copy(status = "resolved", adminReply = reply) else it }
+                                            jobMessage = if (result.isSuccess) "আবেদন সমাধান করে উত্তর সংরক্ষণ হয়েছে।" else result.exceptionOrNull()?.message ?: "আপডেট ব্যর্থ"
+                                        }
+                                    }) { Text("সমাধান ও উত্তর") }
                                 }
                             }
                         }
