@@ -185,8 +185,11 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                         PersonAvatar(thread.person)
                         Column(Modifier.weight(1f)) {
                             Text(thread.person.name, translate = false, fontWeight = FontWeight.Bold)
-                            Text(if (thread.lastMessage.body.startsWith(MessageRepository.IMAGE_MESSAGE_PREFIX)) "📷 ছবি"
-                                else thread.lastMessage.body, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            if (thread.lastMessage.body.startsWith(MessageRepository.IMAGE_MESSAGE_PREFIX)) {
+                                Text("📷 ছবি", maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                Text(thread.lastMessage.body, translate = false, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                         if (thread.unreadCount > 0) {
                             Badge { Text(thread.unreadCount.toString()) }
