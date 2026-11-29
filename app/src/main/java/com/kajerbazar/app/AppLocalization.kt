@@ -138,7 +138,7 @@ private val appUiTranslations = mapOf(
         "↗ শেয়ার" to listOf("↗ Share","↗ साझा करें","↗ شیئر کریں","↗ مشاركة"),
         "আমার পোস্ট" to listOf("My posts","मेरी पोस्ट","میری پوسٹس","منشوراتي"),
         "লেখা পোস্ট" to listOf("Text post","टेक्स्ट पोस्ट","متنی پوسٹ","منشور نصي"),
-        "$likeCount লাইক" to listOf("$likeCount likes","$likeCount लाइक","$likeCount لائکس","$likeCount إعجاب"),
+        "\$likeCount লাইক" to listOf("\$likeCount likes","\$likeCount लाइक","\$likeCount لائکس","\$likeCount إعجاب"),
         "মন্তব্য লিখুন" to listOf("Write a comment","टिप्पणी लिखें","تبصرہ لکھیں","اكتب تعليقًا"),
         "কমেন্ট" to listOf("Comment","टिप्पणी","تبصرہ","تعليق"),
         "পোস্ট শেয়ার করুন" to listOf("Share post","पोस्ट साझा करें","پوسٹ شیئر کریں","مشاركة المنشور"),
@@ -270,6 +270,16 @@ fun translateAppUiText(value: String, language: String): String {
     val translation = appUiTranslations[value]
     if (translation != null) return translation[when(language) { "en" -> 0; "hi" -> 1; "ur" -> 2; else -> 3 }]
     // Translate common dynamic labels while preserving user-generated values and counts.
+    // Translate count-based like labels without changing the numeric count.
+    Regex("^(\\\\d+) লাইক$").matchEntire(value)?.let { match ->
+        val count = match.groupValues[1]
+        return when (language) {
+            "en" -> "$count likes"
+            "hi" -> "$count लाइक"
+            "ur" -> "$count لائکس"
+            else -> "$count إعجاب"
+        }
+    }
     val dynamicPrefixes = listOf(
         "অপঠিত মেসেজ: " to listOf("Unread messages: ", "अपठित संदेश: ", "غیر پڑھے پیغامات: ", "رسائل غير مقروءة: "),
         "মোট " to listOf("Total ", "कुल ", "کل ", "الإجمالي "),
