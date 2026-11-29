@@ -571,7 +571,6 @@ fun translateAppUiText(value: String, language: String): String {
 @Composable
 fun Text(
     text: String,
-    translate: Boolean = true,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     fontSize: TextUnit = TextUnit.Unspecified,
@@ -587,7 +586,8 @@ fun Text(
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current
+    style: TextStyle = LocalTextStyle.current,
+    translate: Boolean = true
 ) {
     val language = LocalAppLanguage.current
     Material3Text(
