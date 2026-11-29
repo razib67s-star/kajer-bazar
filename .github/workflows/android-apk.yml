@@ -67,13 +67,7 @@ jobs:
           disable-animations: true
           script: |
             adb wait-for-device
-            for attempt in $(seq 1 60); do
-              BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              if [ "$BOOTED" = "1" ]; then
-                break
-              fi
-              sleep 5
-            done
+            i=0; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] || [ "$i" -ge 60 ]; do sleep 5; i=$((i+1)); done
             test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
