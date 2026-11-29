@@ -90,14 +90,14 @@ fun WorkerProfileScreen(
                             }
                         }
                         Column(Modifier.weight(1f).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(displayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(displayName, translate = false, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text("কর্মী · কাজপ্রার্থী", color = Color(0xFF126B5A), fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (area.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                            Text(area, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(area, translate = false, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Text(
@@ -156,7 +156,7 @@ fun WorkerProfileScreen(
             "কাজের নমুনা" -> Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("কাজের নমুনা ও পোর্টফোলিও", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(profile.portfolio.ifBlank { "এখনো কোনো কাজের নমুনা যোগ করা হয়নি।" })
+                    Text(profile.portfolio.ifBlank { "এখনো কোনো কাজের নমুনা যোগ করা হয়নি।" }, translate = false)
                     WorkerInfo("আগের কাজের অভিজ্ঞতা", profile.experience)
                 }
             }
@@ -179,7 +179,7 @@ fun WorkerProfileScreen(
 private fun WorkerInfo(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value.ifBlank { "তথ্য যোগ করা হয়নি" }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        Text(value.ifBlank { "তথ্য যোগ করা হয়নি" }, translate = false, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -231,7 +231,7 @@ fun PublicWorkerProfileLoader(
         )
         else -> Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(profile?.fullName.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(profile?.fullName.orEmpty(), translate = false, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("এই প্রোফাইলটি কর্মী প্রোফাইল নয়।")
             }
         }
