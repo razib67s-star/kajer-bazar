@@ -443,7 +443,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                 ModalDrawerSheet {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("কাজের বাজার", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Blue)
-                        Text(profile?.fullName?.ifBlank { signedInAccount ?: "অতিথি ব্যবহারকারী" } ?: "অতিথি ব্যবহারকারী")
+                        Text(profile?.fullName?.ifBlank { signedInAccount ?: "অতিথি ব্যবহারকারী" } ?: "অতিথি ব্যবহারকারী", translate = false)
                         Text(when (profile?.role) { "admin" -> "অ্যাডমিন"; "employer" -> "কাজদাতা"; "worker" -> "কর্মী"; else -> "অতিথি" }, color = Blue)
                     }
                     HorizontalDivider()
@@ -827,7 +827,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                             ) {
                                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                                     Text(when(tile.third) { "jobs" -> "💼"; "people" -> "👥"; "community" -> "🌐"; "products" -> "🛍️"; else -> "🎬" }, style = MaterialTheme.typography.headlineSmall)
-                                    Text(tile.first, fontWeight = FontWeight.Bold)
+                                    Text(tile.first, translate = false, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -962,7 +962,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                             }
                                         }
                                         Column(Modifier.weight(1f).padding(bottom = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(displayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                            Text(displayName, translate = false, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                             Text(roleLabel, color = Blue, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
@@ -1157,9 +1157,9 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     items(visibleJobs, key = { it.id }) { job ->
                         Card {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(job.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Text(job.title, translate = false, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                 Text("${job.category} • ${job.district}${if (job.upazila.isNotBlank()) ", ${job.upazila}" else ""}")
-                                Text(job.description, maxLines = 4)
+                                Text(job.description, translate = false, maxLines = 4)
                                 Text("কর্মীর মজুরি: ৳${job.wagePaisa / 100}", color = Blue, fontWeight = FontWeight.Bold)
                                 if (profile?.role == "worker") {
                                     OutlinedButton(enabled = !busy, onClick = {
@@ -1229,7 +1229,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     items(adminJobs, key = { "admin-job-${it.id}" }) { job ->
                         Card {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(job.title, fontWeight = FontWeight.Bold)
+                                Text(job.title, translate = false, fontWeight = FontWeight.Bold)
                                 Text("${job.district} • ৳${job.wagePaisa / 100}")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = {
@@ -1257,7 +1257,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     items(adminEmployerRequests, key = { "employer-${it.id}" }) { request ->
                         Card {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(request.businessName, fontWeight = FontWeight.Bold)
+                                Text(request.businessName, translate = false, fontWeight = FontWeight.Bold)
                                 Text("${request.contactName} • ${request.district}, ${request.upazila}")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = {
