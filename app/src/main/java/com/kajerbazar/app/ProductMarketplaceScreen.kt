@@ -154,9 +154,9 @@ fun ProductMarketplaceScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (product.imageUrl.isNotBlank()) AsyncImage(model = product.imageUrl, contentDescription = product.title, modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).clip(RoundedCornerShape(12.dp)))
-                    Text(product.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    if (product.description.isNotBlank()) Text(product.description)
-                    Text(product.category, style = MaterialTheme.typography.labelMedium,
+                    Text(product.title, translate = false, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    if (product.description.isNotBlank()) Text(product.description, translate = false)
+                    Text(product.category, translate = false, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary)
                     Text("৳${product.pricePaisa / 100}", style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -164,7 +164,7 @@ fun ProductMarketplaceScreen(
                         style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("বিক্রেতা: ${product.sellerName}", style = MaterialTheme.typography.bodySmall)
+                        Text("বিক্রেতা: ${product.sellerName}", translate = true, style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { onOpenSeller(product.sellerId) }) { Text("প্রোফাইল দেখুন") }
                     }
                 }
