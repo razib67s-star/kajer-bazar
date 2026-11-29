@@ -333,6 +333,35 @@ object MarketplaceRepository {
         }
     }
 
+    data class AdminSupportTicket(
+        val id: String, val userId: String, val userName: String, val category: String,
+        val subject: String, val body: String, val status: String, val adminReply: String, val createdAt: String
+    )
+
+    suspend fun adminListSupportTickets(token: String): Result<List<AdminSupportTicket>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val (status, body) = request("/rest/v1/rpc/admin_list_support_tickets", token, "POST", JSONObject())
+            if (status !in 200..299) error("সহায়তার আবেদন লোড হয়নি ($status): $body")
+            val rows = JSONArray(body)
+            (0 until rows.length()).map { i ->
+                val row = rows.getJSONObject(i)
+                AdminSupportTicket(row.getString("id"), row.optString("user_id"), row.optString("user_name"),
+                    row.optString("category"), row.optString("subject"), row.optString("body"),
+                    row.optString("status"), row.optString("admin_reply"), row.optString("created_at"))
+            }
+        }
+    }
+
+    suspend fun adminUpdateSupportTicket(token: String, ticketId: String, statusValue: String, reply: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(statusValue in setOf("open", "in_progress", "resolved", "closed")) { "অবস্থা সঠিক নয়।" }
+            require(reply.length <= 3000) { "উত্তর ৩০০০ অক্ষরের বেশি হতে পারবে না।" }
+            val (status, body) = request("/rest/v1/rpc/admin_update_support_ticket", token, "POST",
+                JSONObject().put("p_ticket_id", ticketId).put("p_status", statusValue).put("p_reply", reply))
+            if (status !in 200..299) error("সহায়তার আবেদন আপডেট হয়নি ($status): $body")
+        }
+    }
+
     data class SupportTicket(
         val id: String, val category: String, val subject: String, val body: String,
         val status: String, val adminReply: String, val createdAt: String
