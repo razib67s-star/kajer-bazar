@@ -113,7 +113,9 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(page.name, translate = false, style = MaterialTheme.typography.titleMedium)
-                    Text(page.category.ifBlank { "সাধারণ" } + " · ${page.followerCount} অনুসারী", translate = false, style = MaterialTheme.typography.bodySmall)
+                    if (page.category.isBlank()) Text("সাধারণ", style = MaterialTheme.typography.bodySmall)
+                    else Text(page.category, translate = false, style = MaterialTheme.typography.bodySmall)
+                    Text("${page.followerCount} অনুসারী", style = MaterialTheme.typography.bodySmall)
                     if (page.description.isNotBlank()) Text(page.description, translate = false)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { selected = page }, enabled = selected?.id != page.id) { Text("পেজ দেখুন") }
