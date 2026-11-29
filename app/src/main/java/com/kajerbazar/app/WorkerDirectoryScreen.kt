@@ -72,8 +72,11 @@ fun WorkerDirectoryScreen(
                             }
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(worker.fullName.ifBlank { "নাম দেওয়া হয়নি" }, translate = false, style = MaterialTheme.typography.titleMedium)
-                            Text(listOf(worker.district, worker.upazila).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "এলাকা দেওয়া হয়নি" }, translate = false, style = MaterialTheme.typography.bodySmall)
+                            if (worker.fullName.isBlank()) Text("নাম দেওয়া হয়নি", style = MaterialTheme.typography.titleMedium)
+                            else Text(worker.fullName, translate = false, style = MaterialTheme.typography.titleMedium)
+                            val workerArea = listOf(worker.district, worker.upazila).filter { it.isNotBlank() }.joinToString(" • ")
+                            if (workerArea.isBlank()) Text("এলাকা দেওয়া হয়নি", style = MaterialTheme.typography.bodySmall)
+                            else Text(workerArea, translate = false, style = MaterialTheme.typography.bodySmall)
                         }
                         TextButton(enabled = !loading, onClick = {
                             val currentToken = token
