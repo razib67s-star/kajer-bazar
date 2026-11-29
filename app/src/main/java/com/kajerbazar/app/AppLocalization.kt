@@ -571,6 +571,7 @@ fun translateAppUiText(value: String, language: String): String {
 @Composable
 fun Text(
     text: String,
+    translate: Boolean = true,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     fontSize: TextUnit = TextUnit.Unspecified,
@@ -590,7 +591,7 @@ fun Text(
 ) {
     val language = LocalAppLanguage.current
     Material3Text(
-        text = translateAppUiText(text, language),
+        text = if (translate) translateAppUiText(text, language) else text,
         modifier = modifier,
         color = color,
         fontSize = fontSize,
