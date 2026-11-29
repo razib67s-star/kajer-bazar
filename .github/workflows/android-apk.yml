@@ -55,7 +55,8 @@ jobs:
 
 
       - name: Launch APK on Android emulator
-        continue-on-error: true # Emulator startup can be flaky on hosted runners; do not block APK delivery.
+        id: emulator_test
+        continue-on-error: true # Keep APK artifact upload available, then fail the workflow explicitly below.
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -81,3 +82,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
+
+      - name: Enforce emulator test result
+        if: always()
+        shell: bash
+        run: |
+          if [[ "${{ steps.emulator_test.outcome }}" != "success" ]]; then
+            echo "Android emulator install/launch verification did not succeed. APK artifact, if built, remains available for diagnosis."
+            exit 1
+          fi
+          echo "Android emulator install/launch verification succeeded."
