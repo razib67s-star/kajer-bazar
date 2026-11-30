@@ -144,6 +144,50 @@ object MediaRepository {
         }
     }
 
+    suspend fun updatePost(token: String, postId: String, caption: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val clean = caption.trim()
+                require(clean.length <= 500) { "পোস্টের লেখা সর্বোচ্চ ৫০০ অক্ষরের হতে পারবে।" }
+                val (status, response) = request(
+                    "/rest/v1/rpc/update_my_media_post", token, "POST",
+                    JSONObject().put("p_post_id", postId).put("p_caption", clean)
+                )
+                if (status !in 200..299) error("পোস্ট এডিট হয়নি ($status): $response")
+            }
+        }
+
+    suspend fun deletePost(token: String, post: Post): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                // Remove the media through the Storage API before deleting its post row.
+                val paths = post.mediaUrls.mapNotNull { url ->
+                    val prefix = BuildConfig.SUPABASE_URL.trimEnd('/') +
+                        "/storage/v1/object/public/community-media/"
+                    if (url.startsWith(prefix)) {
+                        url.removePrefix(prefix).split("/").joinToString("/") {
+                            java.net.URLDecoder.decode(it, "UTF-8")
+                        }
+                    } else null
+                }.distinct()
+                if (paths.isNotEmpty()) {
+                    val (storageStatus, storageResponse) = request(
+                        "/storage/v1/object/delete", token, "POST",
+                        JSONObject().put("prefixes", JSONArray(paths))
+                    )
+                    if (storageStatus !in 200..299) {
+                        error("পোস্টের ছবি/ভিডিও মুছতে পারেনি ($storageStatus): $storageResponse")
+                    }
+                }
+                val postId = URLEncoder.encode(post.id, "UTF-8")
+                val ownerId = URLEncoder.encode(post.userId, "UTF-8")
+                val (status, response) = request(
+                    "/rest/v1/media_posts?id=eq.$postId&user_id=eq.$ownerId", token, "DELETE"
+                )
+                if (status !in 200..299) error("পোস্ট রিমুভ হয়নি ($status): $response")
+            }
+        }
+
     suspend fun setLiked(token: String, postId: String, userId: String, liked: Boolean): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
