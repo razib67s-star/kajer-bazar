@@ -1437,7 +1437,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                             } else {
                                 OutlinedTextField(value = email, onValueChange = { email = it }, enabled = !busy && !emailOtpSent, label = { Text("ইমেইল ঠিকানা") }, placeholder = { Text("name@example.com") }, singleLine = true)
                                 if (isSignUp && emailOtpSent) {
-                                    OutlinedTextField(value = emailOtp, onValueChange = { emailOtp = it.filter(Char::isDigit).take(6) }, enabled = !busy, label = { Text("ইমেইলে পাওয়া ৬ সংখ্যার OTP") }, singleLine = true)
+                                    OutlinedTextField(value = emailOtp, onValueChange = { emailOtp = it.filter(Char::isDigit).take(8) }, enabled = !busy, label = { Text("ইমেইলে পাওয়া OTP কোড (সর্বোচ্চ ৮ সংখ্যা)") }, singleLine = true)
                                     TextButton(enabled = !busy, onClick = {
                                         busy = true
                                         scope.launch {
