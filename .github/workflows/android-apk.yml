@@ -1,21 +1,21 @@
-name: Build Kajer Bazar APK
+name: Build Kajer Bazar APK and Play Store Bundle
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "play-store-readiness" ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
@@ -24,51 +24,82 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: 12266719
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.11.1"
 
-      - name: Build unit-test tasks and APK
-        run: gradle --no-daemon clean testDebugUnitTest assembleDebug
+      - name: Configure optional release signing from GitHub Secrets
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "${RELEASE_KEYSTORE_BASE64}" ]; then
+            mkdir -p "$RUNNER_TEMP/kajer-bazar-signing"
+            echo "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "$RUNNER_TEMP/kajer-bazar-signing/release.jks"
+            echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/kajer-bazar-signing/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "No release keystore secret found; AAB will be unsigned and is for build verification only."
+          fi
 
-      - name: Verify APK signature, package and notification components
+      - name: Build unit tests, debug APK and release AAB
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: gradle --no-daemon clean testDebugUnitTest assembleDebug bundleRelease
+
+      - name: Verify debug APK and package
         shell: bash
         run: |
           set -euxo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
           echo "$BADGING" | head -n 8
           echo "$BADGING" | grep -q "package: name='com.kajerbazar.app'"
           echo "$BADGING" | grep -q "launchable-activity:"
-          MANIFEST="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml)"
+          MANIFEST="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml)"
           echo "$MANIFEST" | grep -q 'android.permission.POST_NOTIFICATIONS'
           echo "$MANIFEST" | grep -q 'KajerBazarFirebaseMessagingService'
           echo "$MANIFEST" | grep -q 'com.google.firebase.MESSAGING_EVENT'
 
+      - name: Verify release AAB exists and report signing state
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          test -s "$AAB"
+          if [ -n "${RELEASE_KEYSTORE_BASE64}" ]; then
+            echo "AAB built using the configured release signing key. Verify upload certificate in Play Console before publishing."
+          else
+            echo "AAB is unsigned. It cannot be uploaded to Play Console until release signing secrets are configured."
+          fi
+
       - name: Launch APK on Android emulator
         id: emulator_test
-        continue-on-error: true # Keep APK artifact upload available, then fail the workflow explicitly below.
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 34
+          api-level: 35
           arch: x86_64
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048
           disable-animations: true
           script: |
             adb wait-for-device
-            i=0; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] || [ "$i" -ge 60 ]; do sleep 5; i=$((i+1)); done
-            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            i=0; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" = "1" ] || [ "$i" -ge 60 ]; do sleep 5; i=$((i+1)); done
+            test "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1"
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
@@ -77,16 +108,17 @@ jobs:
             sleep 10
             adb shell dumpsys activity activities | grep -q 'com.kajerbazar.app'
 
-      - name: Prepare clearly named APK
+      - name: Prepare build artifacts
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/Kajer-Bazar-Android.apk
-          sha256sum dist/Kajer-Bazar-Android.apk > dist/SHA256SUMS.txt
+          cp app/build/outputs/bundle/release/app-release.aab dist/Kajer-Bazar-Play-Store.aab
+          sha256sum dist/* > dist/SHA256SUMS.txt
 
-      - name: Upload APK artifact
+      - name: Upload APK and AAB artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Kajer-Bazar-Android-APK
+          name: Kajer-Bazar-Android-Builds
           path: dist/*
           if-no-files-found: error
           retention-days: 30
@@ -97,7 +129,7 @@ jobs:
         shell: bash
         run: |
           if [[ "${{ steps.emulator_test.outcome }}" != "success" ]]; then
-            echo "Android emulator install/launch verification did not succeed. APK artifact, if built, remains available for diagnosis."
+            echo "Android emulator install/launch verification did not succeed. Artifacts, if built, remain available for diagnosis."
             exit 1
           fi
           echo "Android emulator install/launch verification succeeded."
