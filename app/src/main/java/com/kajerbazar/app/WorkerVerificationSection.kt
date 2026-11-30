@@ -8,9 +8,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.OutlinedTextFieldimport androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -145,10 +143,16 @@ fun WorkerVerificationSection(token: String?, workerId: String?, onLogin: () -> 
                 Text(statusText, style = MaterialTheme.typography.titleMedium,
                     color = if (request.status == "approved") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                 if (request.createdAt.isNotBlank()) {
-                    Text("আবেদনের তারিখ: ${request.createdAt.take(10)}", style = MaterialTheme.typography.bodySmall)
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("আবেদনের তারিখ:")
+                        Text(request.createdAt.take(10), translate = false)
+                    }
                 }
                 if (request.reviewerNote.isNotBlank()) {
-                    Text("পর্যালোচকের মন্তব্য: ${request.reviewerNote}", style = MaterialTheme.typography.bodySmall)
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("পর্যালোচকের মন্তব্য:")
+                        Text(request.reviewerNote, translate = false)
+                    }
                 }
                 if (request.status == "pending") {
                     Text("নতুন আবেদন পাঠানোর প্রয়োজন নেই। অ্যাডমিনের সিদ্ধান্তের জন্য অপেক্ষা করুন।",
