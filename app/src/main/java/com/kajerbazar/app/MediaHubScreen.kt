@@ -172,6 +172,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             "লেখা" -> entry.kind == "text"
             "কাজ" -> entry.kind == "job"
             "পেজ" -> entry.kind == "page"
+            "সংরক্ষিত" -> entry.post?.savedByMe == true
             else -> true
         }
     }.sortedByDescending { it.createdAt }
@@ -249,7 +250,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("সব", "কাজ", "লেখা", "ছবি", "ভিডিও", "পেজ").forEach { filter ->
+            listOf("সব", "কাজ", "লেখা", "ছবি", "ভিডিও", "পেজ", "সংরক্ষিত").forEach { filter ->
                 FilterChip(selected = selectedFilter == filter, onClick = { selectedFilter = filter },
                     label = { Text(filter) })
             }
@@ -451,6 +452,7 @@ private fun MediaPostCard(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var liked by remember(post.id, post.likedByMe) { mutableStateOf(post.likedByMe) }
+    var saved by remember(post.id, post.savedByMe) { mutableStateOf(post.savedByMe) }
     var likeCount by remember(post.id, post.likeCount) { mutableStateOf(post.likeCount) }
     var showComments by remember(post.id) { mutableStateOf(false) }
     var comments by remember(post.id) { mutableStateOf<List<MediaRepository.Comment>>(emptyList()) }
@@ -572,6 +574,18 @@ private fun MediaPostCard(
                         commentLoading = false
                     }
                 }) { Text("💬 কমেন্ট") }
+                TextButton(onClick = {
+                    val auth = token
+                    val uid = userId
+                    if (auth == null || uid == null) onLogin() else scope.launch {
+                        val next = !saved
+                        val result = MediaRepository.setSaved(auth, post.id, uid, next)
+                        if (result.isSuccess) {
+                            saved = next
+                            onChanged()
+                        } else postActionMessage = result.exceptionOrNull()?.message ?: "পোস্ট সংরক্ষণ হয়নি।"
+                    }
+                }) { Text(if (saved) "🔖 সংরক্ষিত" else "🔖 সংরক্ষণ") }
                 TextButton(onClick = {
                     val share = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
