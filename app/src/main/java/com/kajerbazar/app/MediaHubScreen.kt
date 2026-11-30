@@ -73,6 +73,8 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         }
     }
 
+    var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+
     suspend fun publishSelectedImages() {
         val auth = token
         val uid = userId
@@ -159,14 +161,14 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             if (success > 0) { caption = ""; status = "${success}টি ভিডিও পোস্ট হয়েছে।"; refresh() }
         }
     }
-    var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) {
             if (selectedImageUris.size + uris.size > 10) {
                 status = "এক পোস্টে সর্বোচ্চ ১০টি ছবি নির্বাচন করুন।"
             } else {
-                selectedImageUris = (selectedImageUris + uris).distinct()
-                status = "${selectedImageUris.size + uris.size}টি ছবি নির্বাচন হয়েছে। ক্যাপশন ও দর্শক ঠিক করে পোস্ট করুন।"
+                val combined = (selectedImageUris + uris).distinct()
+                selectedImageUris = combined
+                status = "${combined.size}টি ছবি নির্বাচন হয়েছে। ক্যাপশন ও দর্শক ঠিক করে পোস্ট করুন।"
             }
         }
     }
