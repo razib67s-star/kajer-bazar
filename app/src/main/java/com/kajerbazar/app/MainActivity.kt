@@ -1828,6 +1828,42 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                         }
                         if (appAnnouncement.isNotBlank()) Text(appText(appLanguage, "সর্বশেষ ঘোষণা: $appAnnouncement", "Latest announcement: $appAnnouncement", "नवीनतम घोषणा: $appAnnouncement", "تازہ اعلان: $appAnnouncement", "آخر إعلان: $appAnnouncement"))
                         if (supportPhone.isNotBlank()) Text(appText(appLanguage, "সহায়তা নম্বর: $supportPhone", "Support number: $supportPhone", "सहायता नंबर: $supportPhone", "مدد کا نمبر: $supportPhone", "رقم الدعم: $supportPhone"))
+                        Text(
+                            appText(appLanguage, "অফিসিয়াল সহায়তা ইমেইল: kajerbazar163@gmail.com", "Official support email: kajerbazar163@gmail.com", "आधिकारिक सहायता ईमेल: kajerbazar163@gmail.com", "سرکاری مدد ای میل: kajerbazar163@gmail.com", "البريد الرسمي للدعم: kajerbazar163@gmail.com"),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    appContext.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_SENDTO,
+                                            Uri.parse("mailto:kajerbazar163@gmail.com")
+                                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Email, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(appText(appLanguage, "ইমেইলে যোগাযোগ করুন", "Contact by email", "ईमेल से संपर्क करें", "ای میل کے ذریعے رابطہ کریں", "تواصل عبر البريد"))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    appContext.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            Uri.parse("https://github.com/razib67s-star/kajer-bazar/blob/main/PRIVACY_POLICY_BN.md")
+                                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(appText(appLanguage, "গোপনীয়তা নীতি দেখুন", "View Privacy Policy", "गोपनीयता नीति देखें", "رازداری کی پالیسی دیکھیں", "عرض سياسة الخصوصية"))
+                        }
                         if (maintenanceMode) Text(appText(appLanguage, "রক্ষণাবেক্ষণ অবস্থা চালু আছে।", "Maintenance mode is on.", "रखरखाव मोड चालू है।", "مرمت کا موڈ فعال ہے۔", "وضع الصيانة مفعّل."), color = Color(0xFF8A4B08))
                         if (profile?.role == "admin") {
                             Divider()
