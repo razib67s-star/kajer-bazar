@@ -41,6 +41,8 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var caption by remember { mutableStateOf("") }
+    var cameraReviewPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var cameraReviewCaption by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("সর্বশেষ আপডেট দেখুন") }
     var busy by remember { mutableStateOf(false) }
     var posts by remember { mutableStateOf<List<MediaRepository.Post>>(emptyList()) }
@@ -69,7 +71,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         }
     }
 
-    suspend fun publish(uri: Uri, isCameraImage: Boolean = false, bitmap: Bitmap? = null, mimeOverride: String? = null) {
+    suspend fun publish(uri: Uri, isCameraImage: Boolean = false, bitmap: Bitmap? = null, mimeOverride: String? = null, captionOverride: String? = null) {
         val auth = token
         val uid = userId
         if (auth == null || uid == null) { onLogin(); return }
@@ -85,7 +87,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             require(bytes.isNotEmpty() && bytes.size <= limit) {
                 if (mime.startsWith("video/")) "ভিডিও সর্বোচ্চ ৫০ MB হতে হবে।" else "ছবি সর্বোচ্চ ৮ MB হতে হবে।"
             }
-            MediaRepository.upload(auth, uid, bytes, mime, caption)
+            MediaRepository.upload(auth, uid, bytes, mime, captionOverride ?: caption)
         }
         busy = false
         if (result.isSuccess) {
@@ -96,7 +98,10 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { image ->
-        if (image != null) scope.launch { publish(Uri.EMPTY, true, image) }
+        if (image != null) {
+            cameraReviewPhoto = image
+            cameraReviewCaption = caption
+        }
     }
     var pendingVideoUri by remember { mutableStateOf<Uri?>(null) }
     val recordVideo = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { saved ->
@@ -264,6 +269,31 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                 }
             }
         }
+    }
+
+    cameraReviewPhoto?.let { photo ->
+        AlertDialog(
+            onDismissRequest = { cameraReviewPhoto = null },
+            title = { Text("ছবি পোস্ট করার আগে দেখুন") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AsyncImage(model = photo, contentDescription = "তোলা ছবির preview",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp), contentScale = ContentScale.Fit)
+                    OutlinedTextField(value = cameraReviewCaption, onValueChange = { cameraReviewCaption = it.take(500) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("ছবির সঙ্গে লেখা (ঐচ্ছিক)") },
+                        minLines = 2, maxLines = 5)
+                }
+            },
+            confirmButton = {
+                Button(enabled = !busy, onClick = {
+                    cameraReviewPhoto = null
+                    scope.launch { publish(Uri.EMPTY, true, photo, captionOverride = cameraReviewCaption) }
+                }) { Text(if (busy) "আপলোড হচ্ছে…" else "ছবি পোস্ট করুন") }
+            },
+            dismissButton = {
+                TextButton(onClick = { cameraReviewPhoto = null }) { Text("আবার তুলুন / বাতিল") }
+            }
+        )
     }
 
     liveRoomUrl?.let { roomUrl ->
