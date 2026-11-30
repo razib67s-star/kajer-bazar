@@ -179,6 +179,8 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     var adminProfiles by remember { mutableStateOf<List<MarketplaceRepository.AdminProfile>>(emptyList()) }
     var adminContentReports by remember { mutableStateOf<List<MarketplaceRepository.AdminContentReport>>(emptyList()) }
     var adminSupportTickets by remember { mutableStateOf<List<MarketplaceRepository.AdminSupportTicket>>(emptyList()) }
+    var adminWorkerVerificationRequests by remember { mutableStateOf<List<MarketplaceRepository.AdminWorkerVerificationRequest>>(emptyList()) }
+    var adminVerificationNotes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var adminTicketReplies by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showAdminUsersDialog by remember { mutableStateOf(false) }
     var showAdminEditDialog by remember { mutableStateOf(false) }
@@ -1243,6 +1245,16 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                         jobMessage = if (result.isSuccess) "সহায়তার আবেদন লোড হয়েছে।" else result.exceptionOrNull()?.message ?: "সহায়তার আবেদন লোড হয়নি।"
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) { Text("সহায়তা আবেদন পরিচালনা") }
+                                OutlinedButton(enabled = !busy, onClick = {
+                                    val token = accessToken
+                                    if (token != null) scope.launch {
+                                        busy = true
+                                        val result = MarketplaceRepository.adminListWorkerVerificationRequests(token)
+                                        adminWorkerVerificationRequests = result.getOrNull().orEmpty()
+                                        busy = false
+                                        jobMessage = if (result.isSuccess) "কর্মী যাচাইকরণের আবেদন লোড হয়েছে।" else result.exceptionOrNull()?.message ?: "কর্মী যাচাইকরণের আবেদন লোড হয়নি।"
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("কর্মী যাচাইকরণ আবেদন পরিচালনা") }
                             }
                         }
                         Text("অ্যাডমিন পর্যালোচনা", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -1338,6 +1350,66 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                             jobMessage = if (result.isSuccess) "আবেদন সমাধান করে উত্তর সংরক্ষণ হয়েছে।" else result.exceptionOrNull()?.message ?: "আপডেট ব্যর্থ"
                                         }
                                     }) { Text("সমাধান ও উত্তর") }
+                                }
+                            }
+                        }
+                    }
+                    item { Text("কর্মী যাচাইকরণ আবেদন", fontWeight = FontWeight.Bold) }
+                    if (adminWorkerVerificationRequests.isEmpty()) {
+                        item { Text("আবেদন লোড করতে অ্যাডমিন ড্যাশবোর্ডের ‘কর্মী যাচাইকরণ আবেদন পরিচালনা’ বোতাম চাপুন।") }
+                    }
+                    items(adminWorkerVerificationRequests, key = { "worker-verification-${it.id}" }) { verification ->
+                        Card {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(verification.workerName.ifBlank { "নাম পাওয়া যায়নি" }, fontWeight = FontWeight.Bold)
+                                Text(listOf(verification.district, verification.upazila).filter { it.isNotBlank() }.joinToString(" • "))
+                                if (verification.workType.isNotBlank()) Text("কাজের ধরন: " + verification.workType)
+                                if (verification.skills.isNotBlank()) Text("দক্ষতা: " + verification.skills)
+                                if (verification.experience.isNotBlank()) Text("অভিজ্ঞতা: " + verification.experience)
+                                Text("আবেদনের বিবরণ", fontWeight = FontWeight.SemiBold)
+                                Text(verification.details)
+                                OutlinedTextField(
+                                    value = adminVerificationNotes[verification.id] ?: "",
+                                    onValueChange = { adminVerificationNotes = adminVerificationNotes + (verification.id to it.take(1000)) },
+                                    label = { Text("অ্যাডমিন নোট / সিদ্ধান্তের কারণ") },
+                                    supportingText = { Text("প্রত্যাখ্যান করলে কারণ লিখুন। সর্বোচ্চ ১০০০ অক্ষর।") },
+                                    minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(enabled = !busy, onClick = {
+                                        val token = accessToken
+                                        if (token != null) {
+                                            busy = true
+                                            scope.launch {
+                                                val result = MarketplaceRepository.adminReviewWorkerVerification(
+                                                    token, verification.id, true, adminVerificationNotes[verification.id].orEmpty()
+                                                )
+                                                busy = false
+                                                if (result.isSuccess) {
+                                                    adminWorkerVerificationRequests = adminWorkerVerificationRequests.filterNot { it.id == verification.id }
+                                                    adminVerificationNotes = adminVerificationNotes - verification.id
+                                                }
+                                                jobMessage = if (result.isSuccess) "কর্মী যাচাইকরণ অনুমোদিত হয়েছে।" else result.exceptionOrNull()?.message ?: "অনুমোদন করা যায়নি।"
+                                            }
+                                        }
+                                    }) { Text("অনুমোদন") }
+                                    OutlinedButton(enabled = !busy && !adminVerificationNotes[verification.id].isNullOrBlank(), onClick = {
+                                        val token = accessToken
+                                        if (token != null) {
+                                            busy = true
+                                            scope.launch {
+                                                val result = MarketplaceRepository.adminReviewWorkerVerification(
+                                                    token, verification.id, false, adminVerificationNotes[verification.id].orEmpty()
+                                                )
+                                                busy = false
+                                                if (result.isSuccess) {
+                                                    adminWorkerVerificationRequests = adminWorkerVerificationRequests.filterNot { it.id != verification.id }
+                                                    adminVerificationNotes = adminVerificationNotes - verification.id
+                                                }
+                                                jobMessage = if (result.isSuccess) "কর্মী যাচাইকরণ আবেদন প্রত্যাখ্যান হয়েছে।" else result.exceptionOrNull()?.message ?: "প্রত্যাখ্যান করা যায়নি।"
+                                            }
+                                        }
+                                    }) { Text("প্রত্যাখ্যান") }
                                 }
                             }
                         }
