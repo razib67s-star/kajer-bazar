@@ -1,5 +1,6 @@
 package com.kajerbazar.app
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -16,7 +17,8 @@ fun WorkerDirectoryScreen(
     token: String?,
     userId: String?,
     isEmployer: Boolean,
-    onLogin: () -> Unit
+    onLogin: () -> Unit,
+    onOpenProfile: (String) -> Unit
 ) {
     var workers by remember { mutableStateOf<List<MarketplaceRepository.DirectoryWorker>>(emptyList()) }
     var savedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -45,14 +47,14 @@ fun WorkerDirectoryScreen(
             if (token == null || userId == null) {
                 Text("কর্মী খুঁজতে ও সংরক্ষণ করতে লগইন করুন।")
                 Button(onClick = onLogin) { Text("লগইন করুন") }
-            } else if (!isEmployer) {
-                Text("কর্মী সংরক্ষণ করতে কাজদাতা অ্যাকাউন্ট প্রয়োজন।")
             } else {
                 OutlinedTextField(value = search, onValueChange = { search = it.take(100) }, label = { Text("নাম, জেলা বা উপজেলা দিয়ে খুঁজুন") }, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = !showSavedOnly, onClick = { showSavedOnly = false }, label = { Text("সব কর্মী") })
-                    Spacer(Modifier.width(8.dp))
-                    FilterChip(selected = showSavedOnly, onClick = { showSavedOnly = true }, label = { Text("সংরক্ষিত কর্মী (${savedIds.size})") })
+                    if (isEmployer) {
+                        Spacer(Modifier.width(8.dp))
+                        FilterChip(selected = showSavedOnly, onClick = { showSavedOnly = true }, label = { Text("সংরক্ষিত কর্মী (${savedIds.size})") })
+                    }
                 }
                 if (loading) CircularProgressIndicator()
                 if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
@@ -63,7 +65,11 @@ fun WorkerDirectoryScreen(
                 if (!loading && visible.isEmpty()) Text(if (showSavedOnly) "এখনো কোনো কর্মী সংরক্ষণ করা হয়নি।" else "এখনো কোনো সক্রিয় কর্মী পাওয়া যায়নি।")
                 visible.forEach { worker ->
                     HorizontalDivider()
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpenProfile(worker.id) }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         if (worker.avatarUrl.isNotBlank()) {
                             AsyncImage(model = worker.avatarUrl, contentDescription = null, modifier = Modifier.size(48.dp).clip(CircleShape))
                         } else {
@@ -78,16 +84,18 @@ fun WorkerDirectoryScreen(
                             if (workerArea.isBlank()) Text("এলাকা দেওয়া হয়নি", style = MaterialTheme.typography.bodySmall)
                             else Text(workerArea, translate = false, style = MaterialTheme.typography.bodySmall)
                         }
-                        TextButton(enabled = !loading, onClick = {
-                            val currentToken = token
-                            val currentUser = userId
-                            if (currentToken != null && currentUser != null) scope.launch {
-                                val wasSaved = worker.id in savedIds
-                                val result = MarketplaceRepository.setWorkerSaved(currentToken, currentUser, worker.id, !wasSaved)
-                                if (result.isSuccess) savedIds = if (wasSaved) savedIds - worker.id else savedIds + worker.id
-                                else message = result.exceptionOrNull()?.message ?: "পরিবর্তন করা যায়নি।"
-                            }
-                        }) { Text(if (worker.id in savedIds) "সংরক্ষিত ✓" else "সংরক্ষণ") }
+                        if (isEmployer) {
+                            TextButton(enabled = !loading, onClick = {
+                                val currentToken = token
+                                val currentUser = userId
+                                if (currentToken != null && currentUser != null) scope.launch {
+                                    val wasSaved = worker.id in savedIds
+                                    val result = MarketplaceRepository.setWorkerSaved(currentToken, currentUser, worker.id, !wasSaved)
+                                    if (result.isSuccess) savedIds = if (wasSaved) savedIds - worker.id else savedIds + worker.id
+                                    else message = result.exceptionOrNull()?.message ?: "পরিবর্তন করা যায়নি।"
+                                }
+                            }) { Text(if (worker.id in savedIds) "সংরক্ষিত ✓" else "সংরক্ষণ") }
+                        }
                     }
                 }
             }
