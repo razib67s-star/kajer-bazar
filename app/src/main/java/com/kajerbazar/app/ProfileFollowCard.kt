@@ -1,6 +1,8 @@
 package com.kajerbazar.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -42,7 +44,7 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
                     TextButton(contentPadding = PaddingValues(0.dp), onClick = {
                         val auth = token
                         if (auth == null) onLogin() else scope.launch {
-                            peopleTitle = "আপনার ফলোয়ার"
+                            peopleTitle = "ফলোয়ার তালিকা"
                             peopleLoading = true
                             peopleDialog = true
                             people = SocialFollowRepository.people(auth, profileId, true).getOrNull().orEmpty()
@@ -100,7 +102,7 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
             onDismissRequest = { if (!peopleLoading) peopleDialog = false },
             title = { Text(peopleTitle) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (peopleLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else if (people.isEmpty()) Text("এখনো কাউকে পাওয়া যায়নি।")
                     else people.forEach { person ->
@@ -171,7 +173,7 @@ private object SocialFollowRepository {
             val followRows = org.json.JSONArray(followBody)
             val idField = if (showFollowers) "follower_id" else "followed_id"
             val ids = (0 until followRows.length()).map { followRows.getJSONObject(it).optString(idField) }.filter { it.isNotBlank() }.distinct()
-            if (ids.isEmpty()) return@runCatching emptyList()
+            if (ids.isEmpty()) return@runCatching emptyList<Person>()
             val inList = ids.joinToString(",")
             val (directoryCode, directoryBody) = request("/rest/v1/messaging_directory?select=id,full_name,district,upazila,avatar_url&id=in.($inList)&limit=100", token)
             if (directoryCode !in 200..299) error("ব্যবহারকারীর তালিকা লোড হয়নি")
