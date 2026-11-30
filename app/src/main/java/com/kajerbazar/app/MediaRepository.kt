@@ -171,8 +171,10 @@ object MediaRepository {
                     } else null
                 }.distinct()
                 if (paths.isNotEmpty()) {
+                    // Supabase Storage removes objects with DELETE /object/{bucket}
+                    // and a JSON body containing the object paths.
                     val (storageStatus, storageResponse) = request(
-                        "/storage/v1/object/delete", token, "POST",
+                        "/storage/v1/object/community-media", token, "DELETE",
                         JSONObject().put("prefixes", JSONArray(paths))
                     )
                     if (storageStatus !in 200..299) {
