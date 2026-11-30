@@ -2475,5 +2475,3 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
             )
         }
         }
-    }
-}
