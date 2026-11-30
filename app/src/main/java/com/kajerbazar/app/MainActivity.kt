@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -104,6 +105,43 @@ private fun ProfileInfoRow(label: String, value: String) {
     }
 }
 
+@Composable
+private fun WelcomeGateScreen(
+    onSignIn: () -> Unit,
+    onCreateAccount: () -> Unit
+) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF3F6FA)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 32.dp),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_kajer_bazar),
+                contentDescription = "কাজের বাজার লোগো",
+                modifier = Modifier.size(156.dp),
+                contentScale = ContentScale.Fit
+            )
+            Spacer(Modifier.height(24.dp))
+            Text("কাজের বাজারে আপনাকে স্বাগতম",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold, color = Blue)
+            Spacer(Modifier.height(8.dp))
+            Text("কাজ খুঁজুন, কাজ দিন, দক্ষতার সঙ্গে এগিয়ে যান।",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(34.dp))
+            Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                Text("Sign In", style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onCreateAccount, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                Text("Create Account", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private var recoveryLink by mutableStateOf<String?>(null)
 
@@ -129,7 +167,7 @@ class MainActivity : ComponentActivity() {
 fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Unit = {}) {
     val appContext = LocalContext.current.applicationContext
     var connectionStatus by remember { mutableStateOf("Supabase সংযোগ পরীক্ষা হচ্ছে…") }
-    var showLogin by remember { mutableStateOf(true) }
+    var showLogin by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
     var appLanguage by remember { mutableStateOf(appContext.getSharedPreferences("kajer_bazar_preferences", android.content.Context.MODE_PRIVATE).getString("app_language", "bn") ?: "bn") }
     var languageMenuExpanded by remember { mutableStateOf(false) }
@@ -440,6 +478,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
         }
     }
 
+    if (accessToken != null) {
     MaterialTheme(colorScheme = if (useDarkTheme) darkColorScheme(primary = Color(0xFF90CAF9), secondary = Color(0xFF80CBC4)) else lightColorScheme(primary = Blue, secondary = Blue)) {
         CompositionLocalProvider(
             LocalAppLanguage provides appLanguage,
@@ -1535,6 +1574,27 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
         }
         }
 
+    } else {
+        MaterialTheme(colorScheme = lightColorScheme(primary = Blue)) {
+            WelcomeGateScreen(
+                onSignIn = {
+                    isSignUp = false
+                    authMessage = ""
+                    showLogin = true
+                },
+                onCreateAccount = {
+                    isSignUp = true
+                    authMessage = ""
+                    otpSent = false
+                    emailOtpSent = false
+                    otp = ""
+                    emailOtp = ""
+                    showLogin = true
+                }
+            )
+        }
+    }
+
         if (showLogin) {
             AlertDialog(
                 onDismissRequest = { if (!busy && signedInAccount != null) showLogin = false },
@@ -1585,6 +1645,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                         }
                         if (authMessage.isNotBlank()) Text(authMessage,
                             color = if (authMessage.contains("সফল") || authMessage.contains("তৈরি হয়েছে") || authMessage.contains("পাঠানোর অনুরোধ সফল")) Color(0xFF18733B) else MaterialTheme.colorScheme.error)
+                        TextButton(enabled = !busy, onClick = { showLogin = false }) { Text("ফিরে যান") }
                     }
                 },
                 confirmButton = {
@@ -1596,7 +1657,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                 if (!currentToken.isNullOrBlank()) AuthRepository.signOut(currentToken)
                                 withContext(Dispatchers.IO) { SessionStore.clear(appContext) }
                             }
-                            jobMessage = "লগইন ছাড়া অ্যাপে প্রবেশ করা যাবে না।"; showLogin = true
+                            jobMessage = "লগইন ছাড়া অ্যাপে প্রবেশ করা যাবে না।"; showLogin = false
                         }) { Text("লগআউট") }
                     } else {
                         TextButton(enabled = !busy, onClick = {
