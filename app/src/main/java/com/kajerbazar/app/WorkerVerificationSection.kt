@@ -147,7 +147,7 @@ fun WorkerVerificationSection(token: String?, workerId: String?, onLogin: () -> 
                 if (request.createdAt.isNotBlank()) {
                     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("আবেদনের তারিখ:")
-                        Text(request.createdAt.take(10), translate = false)
+                        Text(request.createdAt.take(10))
                     }
                 }
                 if (request.reviewerNote.isNotBlank()) {
