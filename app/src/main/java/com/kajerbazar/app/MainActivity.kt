@@ -1541,6 +1541,10 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                 title = { Text(if (signedInAccount != null) "লগইন হয়েছে" else if (isSignUp) "নতুন অ্যাকাউন্ট খুলুন" else "লগইন করুন") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                            TextButton(onClick = { if (!busy) appLanguage = "bn" }) { Text("বাংলা", color = if (appLanguage == "bn") Blue else Color.Gray) }
+                            TextButton(onClick = { if (!busy) appLanguage = "en" }) { Text("English", color = if (appLanguage == "en") Blue else Color.Gray) }
+                        }
                         if (signedInAccount != null) {
                             Text("লগইন করা অ্যাকাউন্ট: $signedInAccount")
                             Text("নিরাপত্তার জন্য অ্যাপ বন্ধ করলে আবার লগইন করতে হতে পারে।")
