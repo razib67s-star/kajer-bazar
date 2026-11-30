@@ -47,7 +47,8 @@
 - Secure profile-update RPC নিজের নাম, যোগাযোগের নম্বর, জেলা/উপজেলা, বর্তমান/স্থায়ী ঠিকানা, কাজের ধরন, দক্ষতা এবং নিজের avatar URL বদলাতে দেয়; account role ও Auth phone বদলাতে দেয় না।
 - `avatars` public bucket-এ সর্বোচ্চ ৩ MB JPG/PNG/WebP profile image রাখা হয়; authenticated user কেবল নিজের UUID folder-এ upload/update/delete করতে পারে।
 - ID verification/document upload এবং full admin dashboard UI।
-- Admin notification/FCM, report/block, ratings, support and audit UI।
+- Admin notification/FCM monitoring, worker verification review UI এবং পূর্ণ audit log UI।
+- Firebase push dispatch Edge Function সক্রিয় এবং push webhook secret database-এ configured; Firebase service-account secret ও বাস্তব device delivery আলাদাভাবে end-to-end যাচাই করতে হবে।
 - Overdue completion scheduler, disputes evidence and admin resolution.
 - OTP provider config and real SMS end-to-end test.
 - Payment gateway merchant onboarding, gateway callbacks/IPN and settlement.
