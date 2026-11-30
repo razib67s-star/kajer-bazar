@@ -197,7 +197,9 @@ fun WorkerProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("পোস্ট", "সম্পর্কে", "কাজের নমুনা", "রেটিং").forEach { tab ->
+                        (listOf("পোস্ট", "সম্পর্কে", "কাজের নমুনা", "রেটিং") +
+                            if (isOwnProfile && profile.role == "worker") listOf("যাচাইকরণ") else emptyList()
+                        ).forEach { tab ->
                             val active = selectedTab == tab
                             Surface(
                                 color = if (active) Color(0xFFE5F3EF) else MaterialTheme.colorScheme.surface,
