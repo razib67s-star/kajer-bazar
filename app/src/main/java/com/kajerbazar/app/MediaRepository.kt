@@ -162,7 +162,7 @@ object MediaRepository {
             runCatching {
                 // Remove the media through the Storage API before deleting its post row.
                 val paths = post.mediaUrls.mapNotNull { url ->
-                    val prefix = BuildConfig.SUPABASE_URL.trimEnd() +
+                    val prefix = BuildConfig.SUPABASE_URL.trimEnd('/') +
                         "/storage/v1/object/public/community-media/"
                     if (url.startsWith(prefix)) {
                         url.removePrefix(prefix).split("/").joinToString("/") {
