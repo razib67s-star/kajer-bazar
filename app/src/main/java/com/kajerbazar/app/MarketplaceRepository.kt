@@ -15,7 +15,7 @@ object MarketplaceRepository {
         val workType: String, val skills: String, val avatarUrl: String, val coverUrl: String,
         val organizationName: String, val organizationType: String, val organizationDetails: String,
         val contactPerson: String, val experience: String, val availability: String,
-        val expectedWage: String, val portfolio: String
+        val expectedWage: String, val portfolio: String, val isVerified: Boolean = false
     )
     data class Job(val id: String, val title: String, val description: String, val category: String, val district: String, val upazila: String, val wagePaisa: Long, val createdAt: String = "")
     data class AdminContentReport(
@@ -68,6 +68,13 @@ object MarketplaceRepository {
             val rows = JSONArray(body)
             if (rows.length() == 0) error("আপনার প্রোফাইল তৈরি হয়নি।")
             val row = rows.getJSONObject(0)
+            val (verificationStatus, verificationBody) = request(
+                "/rest/v1/rpc/get_worker_verification_status",
+                token,
+                "POST",
+                JSONObject().put("p_profile_id", userId)
+            )
+            val isVerified = verificationStatus in 200..299 && verificationBody.trim() == "true"
             Profile(
                 row.optString("full_name"), row.optString("role", "worker"),
                 row.optString("district"), row.optString("upazila"),
@@ -77,7 +84,7 @@ object MarketplaceRepository {
                 row.optString("organization_name"), row.optString("organization_type"),
                 row.optString("organization_details"), row.optString("contact_person"),
                 row.optString("experience"), row.optString("availability"),
-                row.optString("expected_wage"), row.optString("portfolio")
+                row.optString("expected_wage"), row.optString("portfolio"), isVerified
             )
         }
     }
