@@ -189,6 +189,8 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             TextButton(onClick = { refresh() }, enabled = !busy) { Text("↻ রিফ্রেশ") }
         }
 
+        StoriesSection(token = token, userId = userId, onLogin = onLogin)
+
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
