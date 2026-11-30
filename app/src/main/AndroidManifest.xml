@@ -5,7 +5,7 @@
     <application
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
-        android:label="Kajer Bazar"
+        android:label="কাজের বাজার"
         android:icon="@drawable/ic_kajer_bazar"
         android:roundIcon="@drawable/ic_kajer_bazar"
         android:supportsRtl="true"

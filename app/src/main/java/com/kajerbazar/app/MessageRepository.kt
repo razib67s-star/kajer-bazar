@@ -70,7 +70,7 @@ object MessageRepository {
         if (code !in 200..299) error("চ্যাটের ছবি লোড হয়নি ($code): $body")
         val signed = JSONObject(body).optString("signedURL").ifBlank { JSONObject(body).optString("signedUrl") }
         if (signed.isBlank()) error("চ্যাটের ছবির নিরাপদ লিংক পাওয়া যায়নি।")
-        return if (signed.startsWith("http")) signed else BuildConfig.SUPABASE_URL.trimEnd("/") + if (signed.startsWith("/")) signed else "/$signed"
+        return if (signed.startsWith("http")) signed else BuildConfig.SUPABASE_URL.trimEnd('/') + if (signed.startsWith("/")) signed else "/$signed"
     }
 
     private fun resolveMessageBody(token: String, body: String): String {
