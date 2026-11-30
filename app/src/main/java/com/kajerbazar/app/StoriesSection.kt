@@ -156,13 +156,16 @@ fun StoriesSection(token: String?, userId: String?, onLogin: () -> Unit) {
         if (auth == null || uid == null) { onLogin(); return }
         busy = true
         message = "স্টোরি আপলোড হচ্ছে…"
-        val result = runCatching {
+        val result: Result<Unit> = try {
             val mime = context.contentResolver.getType(uri).orEmpty()
             val bytes = withContext(Dispatchers.IO) {
                 context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("ফাইলটি পড়া যায়নি।")
             }
-            StoriesRepository.publish(auth, uid, bytes, mime, caption)
-        }.getOrElse { Result.failure(it) }
+            StoriesRepository.publish(auth, uid, bytes, mime, caption).getOrThrow()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
         busy = false
         if (result.isSuccess) {
             caption = ""
