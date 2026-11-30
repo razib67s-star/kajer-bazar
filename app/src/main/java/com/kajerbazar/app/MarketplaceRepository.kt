@@ -26,6 +26,12 @@ object MarketplaceRepository {
         val id: String, val fullName: String, val phone: String, val contactPhone: String,
         val district: String, val upazila: String, val role: String, val accountStatus: String
     )
+    data class AdminWorkerVerificationRequest(
+        val id: String, val workerId: String, val workerName: String,
+        val district: String, val upazila: String, val workType: String,
+        val skills: String, val experience: String, val details: String,
+        val status: String, val createdAt: String
+    )
 
     private fun request(path: String, token: String?, method: String = "GET", body: JSONObject? = null, prefer: String = "return=minimal"): Pair<Int, String> {
         val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + path).openConnection() as HttpURLConnection)
@@ -570,6 +576,34 @@ object MarketplaceRepository {
                 .put("p_account_status", accountStatus)
             val (status, response) = request("/rest/v1/rpc/admin_update_profile", token, "POST", body)
             if (status !in 200..299) error("ব্যবহারকারী আপডেট হয়নি ($status): $response")
+        }
+    }
+
+    suspend fun adminListWorkerVerificationRequests(token: String): Result<List<AdminWorkerVerificationRequest>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val (status, body) = request("/rest/v1/rpc/admin_list_worker_verification_requests", token, "POST", JSONObject())
+            if (status !in 200..299) error("কর্মী যাচাইকরণের আবেদন লোড হয়নি ($status): $body")
+            val rows = JSONArray(body)
+            (0 until rows.length()).map { i ->
+                val row = rows.getJSONObject(i)
+                AdminWorkerVerificationRequest(
+                    row.optString("id"), row.optString("worker_id"), row.optString("worker_name"),
+                    row.optString("district"), row.optString("upazila"), row.optString("work_type"),
+                    row.optString("skills"), row.optString("experience"), row.optString("details"),
+                    row.optString("status"), row.optString("created_at")
+                )
+            }
+        }
+    }
+
+    suspend fun adminReviewWorkerVerification(
+        token: String, requestId: String, approve: Boolean, reviewerNote: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(reviewerNote.length <= 1000) { "অ্যাডমিন নোট ১০০০ অক্ষরের বেশি হতে পারবে না।" }
+            val (status, body) = request("/rest/v1/rpc/admin_review_worker_verification", token, "POST",
+                JSONObject().put("p_request_id", requestId).put("p_approve", approve).put("p_reviewer_note", reviewerNote.trim()))
+            if (status !in 200..299) error("যাচাইকরণের সিদ্ধান্ত সংরক্ষণ হয়নি ($status): $body")
         }
     }
 
