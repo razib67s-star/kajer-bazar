@@ -119,7 +119,7 @@ object AuthRepository {
             val token = json.optString("access_token")
             if (status in 200..299) {
                 if (token.isNotBlank()) AuthResult(true, "অ্যাকাউন্ট তৈরি ও লগইন সফল হয়েছে।", token, userId = json.optJSONObject("user")?.optString("id"), email = email, refreshToken = json.optString("refresh_token").takeIf { it.isNotBlank() })
-                else AuthResult(true, "ইমেইলে ৬ সংখ্যার যাচাইকরণ কোড পাঠানো হয়েছে। কোডটি লিখুন।", email = email)
+                else AuthResult(true, "ইমেইলে যাচাইকরণ কোড পাঠানো হয়েছে। কোডটি লিখুন।", email = email)
             } else {
                 val msg = json.optString("msg", json.optString("message", json.optString("error_description", "")))
                 AuthResult(false, if (status == 429) "অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।" else "অ্যাকাউন্ট তৈরি করা যায়নি। $msg")
@@ -131,7 +131,7 @@ object AuthRepository {
         val email = emailInput.trim().lowercase()
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) return@withContext AuthResult(false, "সঠিক ইমেইল ঠিকানা লিখুন।")
         val otp = otpInput.filter(Char::isDigit)
-        if (otp.length != 6) return@withContext AuthResult(false, "ইমেইলে পাওয়া ৬ সংখ্যার কোড লিখুন।")
+        if (otp.length !in 4..8) return@withContext AuthResult(false, "ইমেইলে পাওয়া OTP কোড লিখুন (৪–৮ সংখ্যা)।")
         try {
             val body = JSONObject().put("email", email).put("token", otp).put("type", "signup")
             val (status, json) = request("/auth/v1/verify", body)
@@ -167,7 +167,7 @@ object AuthRepository {
             val body = JSONObject().put("type", "signup").put("email", email)
             val (status, json) = request("/auth/v1/resend", body)
             if (status in 200..299) {
-                AuthResult(true, "নতুন ৬ সংখ্যার OTP পাঠানো হয়েছে। ইনবক্স ও Spam ফোল্ডার দেখুন।", email = email)
+                AuthResult(true, "নতুন OTP পাঠানো হয়েছে। ইনবক্স ও Spam ফোল্ডার দেখুন।", email = email)
             } else {
                 val msg = json.optString("msg", json.optString("message", json.optString("error_description", "")))
                 AuthResult(false, when (status) {
