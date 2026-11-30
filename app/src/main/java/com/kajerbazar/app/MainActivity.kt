@@ -475,10 +475,14 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     )
                     NavigationDrawerItem(
                         icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                        label = { Text(if (profile == null) appText(appLanguage, "লগইন / অ্যাকাউন্ট", "Login / Account", "लॉगिन / खाता", "لاگ اِن / اکاؤنٹ", "تسجيل الدخول / الحساب") else appText(appLanguage, "আমার প্রোফাইল", "My profile", "मेरी प्रोफ़ाइल", "میری پروفائل", "ملفي الشخصي")) }, selected = false,
+                        label = { Text(if (profile == null) appText(appLanguage, "লগইন / অ্যাকাউন্ট", "Login / Account", "लॉगिन / खाता", "لاگ اِن / اکاؤنٹ", "تسجيل الدخول / الحساب") else if (profile?.role == "admin") appText(appLanguage, "অ্যাডমিন প্রোফাইল", "Admin profile", "Admin profile", "Admin profile", "Admin profile") else appText(appLanguage, "আমার প্রোফাইল", "My profile", "मेरी प्रोफ़ाइल", "میری پروفائل", "ملفي الشخصي")) }, selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
-                            if (profile == null) showLogin = true else {
+                            if (profile == null) showLogin = true
+                            else if (profile?.role == "admin") {
+                                selectedPage = "admin"
+                                scope.launch { mainListState.animateScrollToItem(0) }
+                            } else {
                                 profileFullName = profile?.fullName.orEmpty()
                                 profileDistrict = profile?.district.orEmpty()
                                 profileUpazila = profile?.upazila.orEmpty()
@@ -551,12 +555,9 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                             icon = { Icon(Icons.Default.AdminPanelSettings, contentDescription = null) },
                             label = { Text(appText(appLanguage, "অ্যাডমিন ড্যাশবোর্ড", "Admin dashboard", "एडमिन डैशबोर्ड", "ایڈمن ڈیش بورڈ", "لوحة تحكم المسؤول")) }, selected = false,
                             onClick = {
-                                val adminIndex = 1 +
-                                    (if (appAnnouncement.isNotBlank()) 1 else 0) +
-                                    (if (maintenanceMode) 1 else 0) + 2 +
-                                    (if (profile != null) 1 else 0) + 1 +
-                                    (if (jobs.isEmpty() || filteredJobs.isEmpty()) 1 else filteredJobs.size)
-                                scope.launch { drawerState.close(); mainListState.animateScrollToItem(adminIndex.coerceAtLeast(0)) }
+                                scope.launch { drawerState.close() }
+                                selectedPage = "admin"
+                                scope.launch { mainListState.animateScrollToItem(0) }
                             },
                             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                         )
@@ -649,6 +650,58 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                 modifier = Modifier.fillMaxSize().background(Color(0xFFF3F6FA)).padding(padding).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (selectedPage == "admin" && profile?.role == "admin") {
+                    item {
+                        AdminDashboardScreen(
+                            profile = profile!!,
+                            pendingJobs = adminJobs.size,
+                            pendingEmployers = adminEmployerRequests.size,
+                            onEditProfile = {
+                                profileFullName = profile?.fullName.orEmpty()
+                                profileDistrict = profile?.district.orEmpty()
+                                profileUpazila = profile?.upazila.orEmpty()
+                                profileContactPhone = profile?.contactPhone?.ifBlank { profile?.authPhone.orEmpty() }.orEmpty()
+                                profileCurrentAddress = profile?.currentAddress.orEmpty()
+                                profilePermanentAddress = profile?.permanentAddress.orEmpty()
+                                profileWorkType = profile?.workType.orEmpty()
+                                profileSkills = profile?.skills.orEmpty()
+                                profileAvatarUrl = profile?.avatarUrl.orEmpty()
+                                profileOrganizationName = profile?.organizationName.orEmpty()
+                                profileOrganizationType = profile?.organizationType.orEmpty()
+                                profileOrganizationDetails = profile?.organizationDetails.orEmpty()
+                                profileContactPerson = profile?.contactPerson.orEmpty()
+                                profileExperience = profile?.experience.orEmpty()
+                                profileAvailability = profile?.availability.orEmpty()
+                                profileExpectedWage = profile?.expectedWage.orEmpty()
+                                profilePortfolio = profile?.portfolio.orEmpty()
+                                showProfileForm = true
+                            },
+                            onManageUsers = {
+                                val token = accessToken
+                                if (token != null) scope.launch {
+                                    busy = true
+                                    val result = MarketplaceRepository.adminListProfiles(token)
+                                    adminProfiles = result.getOrNull().orEmpty()
+                                    busy = false
+                                    if (result.isSuccess) showAdminUsersDialog = true
+                                    else jobMessage = result.exceptionOrNull()?.message ?: "ব্যবহারকারীর তালিকা পাওয়া যায়নি।"
+                                }
+                            },
+                            onOpenSettings = { showAppSettings = true },
+                            onRefresh = {
+                                val token = accessToken
+                                if (token != null) scope.launch {
+                                    busy = true
+                                    val queues = MarketplaceRepository.getAdminQueues(token)
+                                    adminJobs = queues.getOrNull()?.first.orEmpty()
+                                    adminEmployerRequests = queues.getOrNull()?.second.orEmpty()
+                                    busy = false
+                                    jobMessage = if (queues.isSuccess) "অ্যাডমিন পর্যালোচনা তালিকা হালনাগাদ হয়েছে।" else queues.exceptionOrNull()?.message ?: "তালিকা পাওয়া যায়নি।"
+                                }
+                            }
+                        )
+                    }
+                }
                 if (selectedPage == "products") item {
                     ProductMarketplaceScreen(
                         token = accessToken,
