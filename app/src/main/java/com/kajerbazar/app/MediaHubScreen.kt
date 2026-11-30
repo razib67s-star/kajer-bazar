@@ -444,6 +444,12 @@ private fun MediaPostCard(
     var reportReason by remember(post.id) { mutableStateOf("") }
     var reportSending by remember(post.id) { mutableStateOf(false) }
     var reportMessage by remember(post.id) { mutableStateOf("") }
+    var showPostMenu by remember(post.id) { mutableStateOf(false) }
+    var showEditDialog by remember(post.id) { mutableStateOf(false) }
+    var showDeleteDialog by remember(post.id) { mutableStateOf(false) }
+    var editCaption by remember(post.id) { mutableStateOf(post.caption) }
+    var postActionBusy by remember(post.id) { mutableStateOf(false) }
+    var postActionMessage by remember(post.id) { mutableStateOf("") }
 
     Card(Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -465,6 +471,32 @@ private fun MediaPostCard(
                 }
                 Text(when (post.mediaType) { "video" -> "ভিডিও"; "image" -> "ছবি"; else -> "লেখা পোস্ট" },
                 style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                if (userId != null && userId == post.userId) {
+                    Box {
+                        TextButton(onClick = { showPostMenu = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Text("⋮", style = MaterialTheme.typography.titleLarge)
+                        }
+                        DropdownMenu(expanded = showPostMenu, onDismissRequest = { showPostMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("পোস্ট এডিট করুন") },
+                                onClick = {
+                                    editCaption = post.caption
+                                    postActionMessage = ""
+                                    showPostMenu = false
+                                    showEditDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("পোস্ট রিমুভ করুন", color = MaterialTheme.colorScheme.error) },
+                                onClick = {
+                                    showPostMenu = false
+                                    postActionMessage = ""
+                                    showDeleteDialog = true
+                                }
+                            )
+                        }
+                    }
+                }
             }
             if (post.caption.isNotBlank()) Text(post.caption, translate = false, style = MaterialTheme.typography.bodyLarge)
             if (post.mediaType == "video") {
@@ -572,6 +604,88 @@ private fun MediaPostCard(
                 }
             }
         }
+    }
+
+    if (postActionMessage.isNotBlank()) {
+        Text(postActionMessage, color = if (postActionMessage.contains("হয়েছে")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+    }
+
+    if (showEditDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!postActionBusy) showEditDialog = false },
+            title = { Text("পোস্ট এডিট করুন") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editCaption,
+                        onValueChange = { editCaption = it.take(500) },
+                        label = { Text("পোস্টের লেখা") },
+                        supportingText = { Text("${editCaption.length}/500") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("পোস্টের ছবি বা ভিডিও অপরিবর্তিত থাকবে।")
+                    if (postActionMessage.isNotBlank()) Text(postActionMessage, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !postActionBusy, onClick = {
+                    val auth = token
+                    if (auth == null || userId != post.userId) {
+                        showEditDialog = false
+                        onLogin()
+                    } else scope.launch {
+                        postActionBusy = true
+                        postActionMessage = ""
+                        val result = MediaRepository.updatePost(auth, post.id, editCaption)
+                        postActionBusy = false
+                        if (result.isSuccess) {
+                            showEditDialog = false
+                            postActionMessage = "পোস্ট আপডেট হয়েছে।"
+                            onChanged()
+                        } else postActionMessage = result.exceptionOrNull()?.message ?: "পোস্ট এডিট হয়নি।"
+                    }
+                }) { Text(if (postActionBusy) "সংরক্ষণ হচ্ছে…" else "সংরক্ষণ") }
+            },
+            dismissButton = {
+                TextButton(enabled = !postActionBusy, onClick = { showEditDialog = false }) { Text("বাতিল") }
+            }
+        )
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!postActionBusy) showDeleteDialog = false },
+            title = { Text("পোস্ট রিমুভ করবেন?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("এই পোস্টটি ফিড ও আপনার প্রোফাইল থেকে মুছে যাবে। পোস্টের ছবি/ভিডিওও সরানো হবে।")
+                    if (postActionMessage.isNotBlank()) Text(postActionMessage, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !postActionBusy, onClick = {
+                    val auth = token
+                    if (auth == null || userId != post.userId) {
+                        showDeleteDialog = false
+                        onLogin()
+                    } else scope.launch {
+                        postActionBusy = true
+                        postActionMessage = ""
+                        val result = MediaRepository.deletePost(auth, post)
+                        postActionBusy = false
+                        if (result.isSuccess) {
+                            showDeleteDialog = false
+                            postActionMessage = "পোস্ট রিমুভ হয়েছে।"
+                            onChanged()
+                        } else postActionMessage = result.exceptionOrNull()?.message ?: "পোস্ট রিমুভ হয়নি।"
+                    }
+                }) { Text(if (postActionBusy) "রিমুভ হচ্ছে…" else "হ্যাঁ, রিমুভ করুন") }
+            },
+            dismissButton = {
+                TextButton(enabled = !postActionBusy, onClick = { showDeleteDialog = false }) { Text("বাতিল") }
+            }
+        )
     }
 
     if (showReport) {
