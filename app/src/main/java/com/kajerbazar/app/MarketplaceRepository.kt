@@ -618,8 +618,19 @@ object MarketplaceRepository {
 
     suspend fun followUser(token: String, followerId: String, followingId: String, follow: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val path = "/rest/v1/user_follows?follower_id=eq.${URLEncoder.encode(followerId, "UTF-8")}&following_id=eq.${URLEncoder.encode(followingId, "UTF-8")}"
-            val (status, body) = if (follow) request("/rest/v1/user_follows", token, "POST", JSONObject().put("follower_id", followerId).put("following_id", followingId)) else request(path, token, "DELETE")
+            require(followerId != followingId) { "নিজেকে ফলো করা যাবে না।" }
+            val follower = URLEncoder.encode(followerId, "UTF-8")
+            val followed = URLEncoder.encode(followingId, "UTF-8")
+            val path = "/rest/v1/profile_follows?follower_id=eq.$follower&followed_id=eq.$followed"
+            val (status, body) = if (follow) {
+                request(
+                    "/rest/v1/profile_follows",
+                    token,
+                    "POST",
+                    JSONObject().put("follower_id", followerId).put("followed_id", followingId),
+                    "resolution=ignore-duplicates,return=minimal"
+                )
+            } else request(path, token, "DELETE")
             if (status !in 200..299) error("ফলো আপডেট হয়নি ($status): $body")
         }
     }
