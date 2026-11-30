@@ -12,7 +12,7 @@ import java.util.UUID
 object MediaRepository {
     data class Post(val id: String, val userId: String, val mediaType: String, val url: String,
         val mediaUrls: List<String>, val caption: String, val createdAt: String, val authorName: String, val authorAvatarUrl: String,
-        val likeCount: Long, val commentCount: Long, val likedByMe: Boolean, val visibility: String)
+        val likeCount: Long, val commentCount: Long, val likedByMe: Boolean, val visibility: String, val savedByMe: Boolean = false)
     data class Comment(val id: String, val postId: String, val userId: String, val body: String,
         val createdAt: String, val authorName: String, val authorAvatarUrl: String)
 
@@ -133,6 +133,14 @@ object MediaRepository {
                     (0 until arr.length()).map { arr.getJSONObject(it).optString("post_id") }.toSet()
                 }
             } else emptySet()
+            val savedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) {
+                val uid = URLEncoder.encode(userId, "UTF-8")
+                val (s, b) = request("/rest/v1/saved_media_posts?select=post_id&user_id=eq.$uid&limit=1000", token)
+                if (s !in 200..299) emptySet() else {
+                    val arr = JSONArray(b)
+                    (0 until arr.length()).map { arr.getJSONObject(it).optString("post_id") }.toSet()
+                }
+            } else emptySet()
             val rows = JSONArray(body)
             (0 until rows.length()).map { i ->
                 val row = rows.getJSONObject(i)
@@ -147,7 +155,8 @@ object MediaRepository {
                     mediaUrl, mediaUrls,
                     row.optString("caption"), row.optString("created_at"), row.optString("author_name", "ব্যবহারকারী"),
                     row.optString("author_avatar_url"), row.optLong("like_count"), row.optLong("comment_count"),
-                    row.getString("id") in likedIds, row.optString("visibility", "public"))
+                    row.getString("id") in likedIds, row.optString("visibility", "public"),
+                    row.getString("id") in savedIds)
             }
         }
     }
@@ -198,6 +207,17 @@ object MediaRepository {
             }
         }
 
+    suspend fun setSaved(token: String, postId: String, userId: String, saved: Boolean): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val pid = URLEncoder.encode(postId, "UTF-8")
+                val uid = URLEncoder.encode(userId, "UTF-8")
+                val result = if (saved) request("/rest/v1/saved_media_posts", token, "POST",
+                    JSONObject().put("post_id", postId).put("user_id", userId))
+                else request("/rest/v1/saved_media_posts?post_id=eq.$pid&user_id=eq.$uid", token, "DELETE")
+                if (result.first !in 200..299) error("সংরক্ষণ আপডেট হয়নি (${result.first}): ${result.second}")
+            }
+        }
     suspend fun setLiked(token: String, postId: String, userId: String, liked: Boolean): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
