@@ -52,9 +52,13 @@ object MarketplaceRepository {
 
     suspend fun getProfile(token: String, userId: String): Result<Profile> = withContext(Dispatchers.IO) {
         runCatching {
-            val path = "/rest/v1/profiles?select=full_name,role,district,upazila,phone,contact_phone,current_address,permanent_address,work_type,skills,avatar_url,cover_url,organization_name,organization_type,organization_details,contact_person,experience,availability,expected_wage,portfolio&id=eq.${URLEncoder.encode(userId, "UTF-8")}"
-            val (status, body) = request(path, token)
-            if (status !in 200..299) error("প্রোফাইল পাওয়া যায়নি ($status)")
+            val (status, body) = request(
+                "/rest/v1/rpc/get_profile_for_viewer",
+                token,
+                "POST",
+                JSONObject().put("p_profile_id", userId)
+            )
+            if (status !in 200..299) error("প্রোফাইল পাওয়া যায়নি ($status): $body")
             val rows = JSONArray(body)
             if (rows.length() == 0) error("আপনার প্রোফাইল তৈরি হয়নি।")
             val row = rows.getJSONObject(0)
