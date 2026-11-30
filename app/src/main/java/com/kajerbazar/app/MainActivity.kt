@@ -1573,6 +1573,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                 }
             }
         }
+        }
 
     } else {
         MaterialTheme(colorScheme = lightColorScheme(primary = Blue)) {
