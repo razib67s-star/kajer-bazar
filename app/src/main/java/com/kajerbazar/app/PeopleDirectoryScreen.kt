@@ -162,7 +162,7 @@ fun PeopleDirectoryScreen(
                             ) {
                                 Text(when {
                                     busyId == person.id -> "অপেক্ষা"
-                                    isFollowing -> "ফলো করছেন"
+                                    isFollowing -> "আনফলো"
                                     else -> "ফলো"
                                 })
                             }
