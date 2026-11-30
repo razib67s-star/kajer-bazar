@@ -139,6 +139,20 @@ fun WorkerProfileScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
+                            if (profile.isVerified) {
+                                Surface(
+                                    color = Color(0xFFE8F5E9),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        "✓ যাচাইকৃত কর্মী",
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        color = Color(0xFF1B7A35),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
 
