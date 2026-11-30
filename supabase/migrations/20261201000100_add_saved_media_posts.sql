@@ -1,0 +1,29 @@
+-- Private per-user bookmarks for community media posts.
+create table if not exists public.saved_media_posts (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  post_id uuid not null references public.media_posts(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, post_id)
+);
+
+alter table public.saved_media_posts enable row level security;
+revoke all on table public.saved_media_posts from anon, authenticated;
+grant select, insert, delete on table public.saved_media_posts to authenticated;
+
+drop policy if exists "Users read their saved media posts" on public.saved_media_posts;
+create policy "Users read their saved media posts"
+on public.saved_media_posts for select to authenticated
+using ((select auth.uid()) = user_id);
+
+drop policy if exists "Users save media posts for themselves" on public.saved_media_posts;
+create policy "Users save media posts for themselves"
+on public.saved_media_posts for insert to authenticated
+with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users unsave their own saved media posts" on public.saved_media_posts;
+create policy "Users unsave their own saved media posts"
+on public.saved_media_posts for delete to authenticated
+using ((select auth.uid()) = user_id);
+
+create index if not exists saved_media_posts_post_id_idx
+on public.saved_media_posts(post_id);
