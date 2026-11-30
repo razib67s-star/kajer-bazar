@@ -31,7 +31,7 @@ object MessageRepository {
             if (body != null) {
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
-                conn.setRequestProperty("Prefer", "return=minimal")
+                if (path.startsWith("/rest/v1/")) conn.setRequestProperty("Prefer", "return=minimal")
                 conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             }
             val code = conn.responseCode
@@ -64,6 +64,24 @@ object MessageRepository {
         }
     }
 
+    private fun signedChatImageUrl(token: String, path: String): String {
+        val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+        val (code, body) = request("/storage/v1/object/sign/community-media/$encoded", token, "POST", JSONObject().put("expiresIn", 3600))
+        if (code !in 200..299) error("চ্যাটের ছবি লোড হয়নি ($code): $body")
+        val signed = JSONObject(body).optString("signedURL").ifBlank { JSONObject(body).optString("signedUrl") }
+        if (signed.isBlank()) error("চ্যাটের ছবির নিরাপদ লিংক পাওয়া যায়নি।")
+        return if (signed.startsWith("http")) signed else BuildConfig.SUPABASE_URL.trimEnd("/") + if (signed.startsWith("/")) signed else "/$signed"
+    }
+
+    private fun resolveMessageBody(token: String, body: String): String {
+        if (!body.startsWith(IMAGE_MESSAGE_PREFIX)) return body
+        val imageUrl = body.removePrefix(IMAGE_MESSAGE_PREFIX)
+        val rawPath = java.net.URI(imageUrl).rawPath.orEmpty().substringAfter("/community-media/", "")
+        if (rawPath.isBlank()) return body
+        val path = rawPath.split("/").joinToString("/") { java.net.URLDecoder.decode(it, "UTF-8") }
+        return IMAGE_MESSAGE_PREFIX + signedChatImageUrl(token, path)
+    }
+
     suspend fun allMessages(token: String, userId: String): Result<List<Message>> = withContext(Dispatchers.IO) {
         runCatching {
             val uid = URLEncoder.encode(userId, "UTF-8")
@@ -74,7 +92,7 @@ object MessageRepository {
             (0 until rows.length()).map { i ->
                 val r = rows.getJSONObject(i)
                 Message(r.getString("id"), r.getString("sender_id"), r.getString("receiver_id"),
-                    r.optString("body"), r.optString("created_at"), r.optString("read_at").takeIf { it.isNotBlank() })
+                    resolveMessageBody(token, r.optString("body")), r.optString("created_at"), r.optString("read_at").takeIf { it.isNotBlank() })
             }
         }
     }
@@ -90,7 +108,7 @@ object MessageRepository {
             (0 until rows.length()).map { i ->
                 val r = rows.getJSONObject(i)
                 Message(r.getString("id"), r.getString("sender_id"), r.getString("receiver_id"),
-                    r.optString("body"), r.optString("created_at"), r.optString("read_at").takeIf { it.isNotBlank() })
+                    resolveMessageBody(token, r.optString("body")), r.optString("created_at"), r.optString("read_at").takeIf { it.isNotBlank() })
             }
         }
     }
@@ -126,8 +144,7 @@ object MessageRepository {
                         ?.bufferedReader()?.use { it.readText() }.orEmpty()
                     if (status !in 200..299) error("ছবি আপলোড হয়নি ($status): $response")
                 } finally { conn.disconnect() }
-                BuildConfig.SUPABASE_URL.trimEnd('/') +
-                    "/storage/v1/object/public/community-media/$path"
+                signedChatImageUrl(token, path)
             }
         }
 

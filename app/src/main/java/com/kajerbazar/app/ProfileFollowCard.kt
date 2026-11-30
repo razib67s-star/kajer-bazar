@@ -1,6 +1,8 @@
 package com.kajerbazar.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -19,6 +21,10 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     val self = viewerId == profileId
+    var peopleDialog by remember(profileId) { mutableStateOf(false) }
+    var peopleTitle by remember(profileId) { mutableStateOf("") }
+    var peopleLoading by remember(profileId) { mutableStateOf(false) }
+    var people by remember(profileId) { mutableStateOf<List<SocialFollowRepository.Person>>(emptyList()) }
 
     suspend fun refresh() {
         val stats = SocialFollowRepository.stats(profileId)
@@ -33,8 +39,32 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Column { Text(followers.toString(), style = MaterialTheme.typography.titleLarge); Text("ফলোয়ার") }
-                Column { Text(following.toString(), style = MaterialTheme.typography.titleLarge); Text("ফলো করছেন") }
+                Column {
+                    Text(followers.toString(), style = MaterialTheme.typography.titleLarge)
+                    TextButton(contentPadding = PaddingValues(0.dp), onClick = {
+                        val auth = token
+                        if (auth == null) onLogin() else scope.launch {
+                            peopleTitle = "ফলোয়ার তালিকা"
+                            peopleLoading = true
+                            peopleDialog = true
+                            people = SocialFollowRepository.people(auth, profileId, true).getOrNull().orEmpty()
+                            peopleLoading = false
+                        }
+                    }) { Text("ফলোয়ার দেখুন") }
+                }
+                Column {
+                    Text(following.toString(), style = MaterialTheme.typography.titleLarge)
+                    TextButton(contentPadding = PaddingValues(0.dp), onClick = {
+                        val auth = token
+                        if (auth == null) onLogin() else scope.launch {
+                            peopleTitle = "যাদের ফলো করছেন"
+                            peopleLoading = true
+                            peopleDialog = true
+                            people = SocialFollowRepository.people(auth, profileId, false).getOrNull().orEmpty()
+                            peopleLoading = false
+                        }
+                    }) { Text("ফলো করছেন") }
+                }
             }
             if (!self) {
                 Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
@@ -67,9 +97,32 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
             if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
         }
     }
+    if (peopleDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!peopleLoading) peopleDialog = false },
+            title = { Text(peopleTitle) },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (peopleLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else if (people.isEmpty()) Text("এখনো কাউকে পাওয়া যায়নি।")
+                    else people.forEach { person ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(person.name, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                val location = listOf(person.district, person.upazila).filter { it.isNotBlank() }.joinToString(", ")
+                                if (location.isNotBlank()) Text(location, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { peopleDialog = false }) { Text("বন্ধ") } }
+        )
+    }
 }
 
 private object SocialFollowRepository {
+    data class Person(val id: String, val name: String, val district: String, val upazila: String)
     private fun request(path: String, token: String? = null, method: String = "GET"): Pair<Int, String> {
         val conn = (java.net.URL(BuildConfig.SUPABASE_URL.trimEnd('/') + path).openConnection() as java.net.HttpURLConnection)
         try {
@@ -109,6 +162,27 @@ private object SocialFollowRepository {
                 conn.disconnect()
             }
         }.getOrDefault(0)
+    }
+
+    suspend fun people(token: String, profileId: String, showFollowers: Boolean): Result<List<Person>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val encoded = java.net.URLEncoder.encode(profileId, "UTF-8")
+            val filter = if (showFollowers) "followed_id=eq.$encoded" else "follower_id=eq.$encoded"
+            val (followCode, followBody) = request("/rest/v1/profile_follows?select=follower_id,followed_id&$filter&order=created_at.desc&limit=100", token)
+            if (followCode !in 200..299) error("ফলোয়ার তালিকা লোড হয়নি")
+            val followRows = org.json.JSONArray(followBody)
+            val idField = if (showFollowers) "follower_id" else "followed_id"
+            val ids = (0 until followRows.length()).map { followRows.getJSONObject(it).optString(idField) }.filter { it.isNotBlank() }.distinct()
+            if (ids.isEmpty()) return@runCatching emptyList<Person>()
+            val inList = ids.joinToString(",")
+            val (directoryCode, directoryBody) = request("/rest/v1/messaging_directory?select=id,full_name,district,upazila,avatar_url&id=in.($inList)&limit=100", token)
+            if (directoryCode !in 200..299) error("ব্যবহারকারীর তালিকা লোড হয়নি")
+            val rows = org.json.JSONArray(directoryBody)
+            val byId = (0 until rows.length()).map { rows.getJSONObject(it) }.associateBy { it.optString("id") }
+            ids.mapNotNull { id -> byId[id]?.let { row ->
+                Person(id, row.optString("full_name").ifBlank { "কাজের বাজার ব্যবহারকারী" }, row.optString("district"), row.optString("upazila"))
+            } }
+        }
     }
 
     suspend fun stats(profileId: String): Pair<Int, Int> {

@@ -12,7 +12,7 @@ import java.util.UUID
 object MediaRepository {
     data class Post(val id: String, val userId: String, val mediaType: String, val url: String,
         val mediaUrls: List<String>, val caption: String, val createdAt: String, val authorName: String, val authorAvatarUrl: String,
-        val likeCount: Long, val commentCount: Long, val likedByMe: Boolean)
+        val likeCount: Long, val commentCount: Long, val likedByMe: Boolean, val visibility: String)
     data class Comment(val id: String, val postId: String, val userId: String, val body: String,
         val createdAt: String, val authorName: String, val authorAvatarUrl: String)
 
@@ -32,7 +32,7 @@ object MediaRepository {
             if (body != null) {
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
-                conn.setRequestProperty("Prefer", "return=minimal")
+                if (path.startsWith("/rest/v1/")) conn.setRequestProperty("Prefer", "return=minimal")
                 conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             }
             val status = conn.responseCode
@@ -70,20 +70,20 @@ object MediaRepository {
         return path
     }
 
-    suspend fun upload(token: String, userId: String, bytes: ByteArray, mime: String, caption: String): Result<Unit> =
+    suspend fun upload(token: String, userId: String, bytes: ByteArray, mime: String, caption: String, visibility: String = "public"): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val path = uploadObject(token, userId, bytes, mime)
                 val post = JSONObject().put("user_id", userId)
                     .put("media_type", if (mime.startsWith("video/")) "video" else "image")
                     .put("storage_path", path).put("media_urls", JSONArray().put(path))
-                    .put("caption", caption.take(500))
+                    .put("caption", caption.take(500)).put("visibility", visibility).put("visibility", visibility)
                 val (status, response) = request("/rest/v1/media_posts", token, "POST", post)
                 if (status !in 200..299) error("পোস্ট প্রকাশ হয়নি ($status): $response")
             }
         }
 
-    suspend fun uploadImages(token: String, userId: String, images: List<Pair<ByteArray, String>>, caption: String): Result<Unit> =
+    suspend fun uploadImages(token: String, userId: String, images: List<Pair<ByteArray, String>>, caption: String, visibility: String = "public"): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
                 require(images.isNotEmpty() && images.size <= 10) { "এক পোস্টে ১ থেকে ১০টি ছবি নির্বাচন করুন।" }
@@ -98,22 +98,32 @@ object MediaRepository {
             }
         }
 
-    suspend fun publishText(token: String, userId: String, text: String): Result<Unit> =
+    suspend fun publishText(token: String, userId: String, text: String, visibility: String = "public"): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val clean = text.trim()
                 require(clean.isNotEmpty() && clean.length <= 500) { "পোস্ট ১ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।" }
                 val post = JSONObject().put("user_id", userId).put("media_type", "text")
-                    .put("caption", clean)
+                    .put("caption", clean).put("visibility", visibility)
                 val (status, response) = request("/rest/v1/media_posts", token, "POST", post)
                 if (status !in 200..299) error("পোস্ট প্রকাশ হয়নি ($status): $response")
             }
         }
 
+    private fun signedMediaUrl(token: String, path: String): String {
+        val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+        val (status, body) = request("/storage/v1/object/sign/community-media/$encoded", token, "POST", JSONObject().put("expiresIn", 3600))
+        if (status !in 200..299) error("ছবি/ভিডিও নিরাপদভাবে লোড হয়নি ($status): $body")
+        val json = JSONObject(body)
+        val signed = json.optString("signedURL").ifBlank { json.optString("signedUrl") }
+        if (signed.isBlank()) error("মিডিয়ার নিরাপদ লিংক পাওয়া যায়নি।")
+        return if (signed.startsWith("http")) signed else BuildConfig.SUPABASE_URL.trimEnd("/") + if (signed.startsWith("/")) signed else "/$signed"
+    }
+
     suspend fun feed(token: String? = null, userId: String? = null, authorId: String? = null): Result<List<Post>> = withContext(Dispatchers.IO) {
         runCatching {
             val authorFilter = if (authorId.isNullOrBlank()) "" else "&user_id=eq.${URLEncoder.encode(authorId, "UTF-8")}"
-            val (status, body) = request("/rest/v1/media_posts?select=id,user_id,media_type,storage_path,media_urls,caption,created_at,author_name,author_avatar_url,like_count,comment_count&order=created_at.desc&limit=100$authorFilter", token)
+            val (status, body) = request("/rest/v1/media_posts?select=id,user_id,media_type,storage_path,media_urls,caption,visibility,created_at,author_name,author_avatar_url,like_count,comment_count&order=created_at.desc&limit=50$authorFilter", token)
             if (status !in 200..299) error("ভিডিও ফিড লোড হয়নি ($status): $body")
             val likedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) {
                 val uid = URLEncoder.encode(userId, "UTF-8")
@@ -130,28 +140,26 @@ object MediaRepository {
                 val rawUrls = row.optJSONArray("media_urls") ?: JSONArray()
                 val paths = (0 until rawUrls.length()).map { rawUrls.optString(it) }.filter { it.isNotBlank() }
                     .ifEmpty { listOf(rawPath).filter { it.isNotBlank() } }
-                val mediaUrls = paths.map { path ->
-                    path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-                        .let { BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1/object/public/community-media/$it" }
-                }
+                val auth = token ?: error("পোস্ট দেখতে লগইন করুন।")
+                val mediaUrls = paths.map { path -> signedMediaUrl(auth, path) }
                 val mediaUrl = mediaUrls.firstOrNull().orEmpty()
                 Post(row.getString("id"), row.getString("user_id"), row.getString("media_type"),
                     mediaUrl, mediaUrls,
                     row.optString("caption"), row.optString("created_at"), row.optString("author_name", "ব্যবহারকারী"),
                     row.optString("author_avatar_url"), row.optLong("like_count"), row.optLong("comment_count"),
-                    row.getString("id") in likedIds)
+                    row.getString("id") in likedIds, row.optString("visibility", "public"))
             }
         }
     }
 
-    suspend fun updatePost(token: String, postId: String, caption: String): Result<Unit> =
+    suspend fun updatePost(token: String, postId: String, caption: String, visibility: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val clean = caption.trim()
                 require(clean.length <= 500) { "পোস্টের লেখা সর্বোচ্চ ৫০০ অক্ষরের হতে পারবে।" }
                 val (status, response) = request(
                     "/rest/v1/rpc/update_my_media_post", token, "POST",
-                    JSONObject().put("p_post_id", postId).put("p_caption", clean)
+                    JSONObject().put("p_post_id", postId).put("p_caption", clean).put("p_visibility", visibility)
                 )
                 if (status !in 200..299) error("পোস্ট এডিট হয়নি ($status): $response")
             }
