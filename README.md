@@ -24,7 +24,8 @@
 - কর্মীরা প্রকাশিত কাজ নিজের তালিকায় সংরক্ষণ করতে পারবেন; সংরক্ষিত কাজ শুধু নিজের অ্যাকাউন্টেই দেখা যাবে।
 - কাজ খোঁজার সময় নাম/বর্ণনা, জেলা, উপজেলা ও কাজের বিভাগ দিয়ে ফিল্টার করা যায়।
 - সংরক্ষিত কাজের তালিকা অ্যাকাউন্টের সঙ্গে সার্ভারে থাকবে, তাই অন্য ডিভাইসে একই অ্যাকাউন্টে লগইন করলেও পাওয়া যাবে।
-- সংরক্ষিত কাজের ফিচারের Android build ও emulator পরীক্ষা চলমান।
+- ক্যামেরা/গ্যালারি থেকে ছবি ও ভিডিও পোস্ট এবং ভিডিও ফিডের প্রাথমিক ব্যবস্থা যুক্ত হয়েছে।
+- Admin content report queue, support ticket queue এবং suspended account-এর database write restriction কোড/মাইগ্রেশনে যুক্ত হয়েছে; পূর্ণ end-to-end পরীক্ষা বাকি।
 
 ## Build
 GitHub Actions-এর **Build Kajer Bazar APK** workflow debug APK তৈরি ও emulator test করে। সফল run-এর artifact-ই ব্যবহার করুন। Debug APK production release নয়।
@@ -34,6 +35,11 @@ GitHub Actions-এর **Build Kajer Bazar APK** workflow debug APK তৈরি 
 - Android Keystore-এ refresh token encryption, app start-এ session refresh এবং logout-এ server sign-out/local clear code যোগ হয়েছে; emulator instrumentation verification pending।
 - Encrypted session persistence/refresh-এর real-device edge-case test, full admin dashboard এবং overdue-completion scheduler।
 - Release signing, real-device test, privacy/terms ও production readiness review।
+- FCM push notification-এর বাস্তব ডিভাইসে delivery পরীক্ষা; migration বা code থাকা মানেই delivery সফল নয়।
+
+## অফিসিয়াল যোগাযোগ
+- **সহায়তা ও গোপনীয়তা:** kajerbazar163@gmail.com
+- **গোপনীয়তা নীতির খসড়া:** [PRIVACY_POLICY_BN.md](PRIVACY_POLICY_BN.md)
 
 ## ক্যামেরা ও ভিডিও ফিচার
 - অ্যাপের নিচের **ভিডিও** ট্যাবে সরাসরি ক্যামেরা দিয়ে ছবি তোলা, গ্যালারি থেকে ছবি/ভিডিও নির্বাচন এবং কমিউনিটি ফিডে পোস্ট করা যায়।
