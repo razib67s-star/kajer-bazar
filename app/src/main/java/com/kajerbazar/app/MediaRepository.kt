@@ -77,7 +77,7 @@ object MediaRepository {
                 val post = JSONObject().put("user_id", userId)
                     .put("media_type", if (mime.startsWith("video/")) "video" else "image")
                     .put("storage_path", path).put("media_urls", JSONArray().put(path))
-                    .put("caption", caption.take(500)).put("visibility", visibility).put("visibility", visibility)
+                    .put("caption", caption.take(500)).put("visibility", visibility)
                 val (status, response) = request("/rest/v1/media_posts", token, "POST", post)
                 if (status !in 200..299) error("পোস্ট প্রকাশ হয়নি ($status): $response")
             }
@@ -92,7 +92,7 @@ object MediaRepository {
                 val urls = JSONArray().apply { paths.forEach { put(it) } }
                 val post = JSONObject().put("user_id", userId).put("media_type", "image")
                     .put("storage_path", paths.first()).put("media_urls", urls)
-                    .put("caption", caption.take(500))
+                    .put("caption", caption.take(500)).put("visibility", visibility)
                 val (status, response) = request("/rest/v1/media_posts", token, "POST", post)
                 if (status !in 200..299) error("ছবির অ্যালবাম প্রকাশ হয়নি ($status): $response")
             }
