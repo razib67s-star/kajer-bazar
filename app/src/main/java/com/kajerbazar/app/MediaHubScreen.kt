@@ -73,6 +73,36 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         }
     }
 
+    suspend fun publishSelectedImages() {
+        val auth = token
+        val uid = userId
+        if (auth == null || uid == null) { onLogin(); return }
+        if (selectedImageUris.isEmpty()) return
+        busy = true
+        status = "ছবি প্রস্তুত ও আপলোড হচ্ছে…"
+        val uris = selectedImageUris
+        val result = runCatching {
+            val selected = mutableListOf<Pair<ByteArray, String>>()
+            for (uri in uris) {
+                val mime = context.contentResolver.getType(uri).orEmpty()
+                require(mime.startsWith("image/")) { "নির্বাচিত ফাইলের মধ্যে অসমর্থিত ছবি আছে।" }
+                val bytes = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                } ?: error("একটি ছবি পড়া যায়নি। আবার নির্বাচন করুন।")
+                require(bytes.isNotEmpty() && bytes.size <= 8 * 1024 * 1024) { "প্রতিটি ছবি সর্বোচ্চ ৮ MB হতে হবে।" }
+                selected.add(bytes to mime)
+            }
+            MediaRepository.uploadImages(auth, uid, selected, caption, postVisibility)
+        }
+        busy = false
+        if (result.isSuccess) {
+            selectedImageUris = emptyList()
+            caption = ""
+            status = "${uris.size}টি ছবি একটি পোস্টে প্রকাশ হয়েছে।"
+            refresh()
+        } else status = result.exceptionOrNull()?.message ?: "ছবির অ্যালবাম প্রকাশ হয়নি।"
+    }
+
     suspend fun publish(uri: Uri, isCameraImage: Boolean = false, bitmap: Bitmap? = null, mimeOverride: String? = null, captionOverride: String? = null) {
         val auth = token
         val uid = userId
@@ -129,34 +159,15 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             if (success > 0) { caption = ""; status = "${success}টি ভিডিও পোস্ট হয়েছে।"; refresh() }
         }
     }
+    var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isNotEmpty()) scope.launch {
-            if (uris.size > 10) { status = "এক পোস্টে সর্বোচ্চ ১০টি ছবি নির্বাচন করুন।"; return@launch }
-            val postCaption = caption
-            busy = true
-            status = "ছবি প্রস্তুত হচ্ছে…"
-            val selected = mutableListOf<Pair<ByteArray, String>>()
-            var readError: String? = null
-            for (uri in uris) {
-                val mime = context.contentResolver.getType(uri).orEmpty()
-                if (!mime.startsWith("image/")) { readError = "নির্বাচিত ফাইলের মধ্যে অসমর্থিত ছবি আছে।"; break }
-                val bytes = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                }
-                if (bytes == null) { readError = "একটি ছবি পড়া যায়নি। আবার নির্বাচন করুন।"; break }
-                if (bytes.size > 8 * 1024 * 1024) { readError = "প্রতিটি ছবি সর্বোচ্চ ৮ MB হতে হবে।"; break }
-                selected.add(bytes to mime)
+        if (uris.isNotEmpty()) {
+            if (selectedImageUris.size + uris.size > 10) {
+                status = "এক পোস্টে সর্বোচ্চ ১০টি ছবি নির্বাচন করুন।"
+            } else {
+                selectedImageUris = (selectedImageUris + uris).distinct()
+                status = "${selectedImageUris.size + uris.size}টি ছবি নির্বাচন হয়েছে। ক্যাপশন ও দর্শক ঠিক করে পোস্ট করুন।"
             }
-            val result = if (readError == null) {
-                status = "একটি অ্যালবাম হিসেবে ${selected.size}টি ছবি আপলোড হচ্ছে…"
-                MediaRepository.uploadImages(token.orEmpty(), userId.orEmpty(), selected, postCaption, postVisibility)
-            } else Result.failure(IllegalArgumentException(readError))
-            busy = false
-            if (result.isSuccess) {
-                caption = ""
-                status = "${selected.size}টি ছবি একটি পোস্টে প্রকাশ হয়েছে।"
-                refresh()
-            } else status = result.exceptionOrNull()?.message ?: "ছবির অ্যালবাম প্রকাশ হয়নি।"
         }
     }
 
@@ -244,6 +255,33 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                             liveRoomUrl = "https://meet.jit.si/$room"
                         }
                     }, enabled = !busy) { Text("ভিডিও কল") }
+                }
+                if (selectedImageUris.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text("পোস্টের আগে ছবি দেখুন ও সাজান", fontWeight = FontWeight.SemiBold)
+                    selectedImageUris.forEachIndexed { index, uri ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AsyncImage(model = uri, contentDescription = "নির্বাচিত ছবি ${index + 1}",
+                                modifier = Modifier.size(76.dp).clip(MaterialTheme.shapes.medium),
+                                contentScale = ContentScale.Crop)
+                            Text("ছবি ${index + 1}", modifier = Modifier.weight(1f))
+                            TextButton(onClick = { selectedImageUris = selectedImageUris.filterIndexed { i, _ -> i != index } },
+                                enabled = !busy) { Text("বাদ দিন") }
+                        }
+                    }
+                    Text("${selectedImageUris.size}/10টি ছবি", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy && selectedImageUris.size < 10,
+                            modifier = Modifier.weight(1f)) { Text("আরও ছবি") }
+                        Button(onClick = { scope.launch { publishSelectedImages() } },
+                            enabled = !busy && selectedImageUris.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                            Text(if (busy) "আপলোড হচ্ছে…" else "ছবিসহ পোস্ট")
+                        }
+                    }
+                    Text("ছবি বাদ দিয়ে আবার নির্বাচন করতে পারবেন। ক্যাপশন ও দর্শক উপরের অপশন থেকে বদলান।",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
