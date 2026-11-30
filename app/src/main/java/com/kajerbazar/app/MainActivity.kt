@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1528,147 +1530,108 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                 // পেমেন্ট সুবিধা আপাতত বন্ধ রাখা হয়েছে।
                 item {
                     Text("নিরাপত্তা: কাউকে OTP, পাসওয়ার্ড, ব্যাংক তথ্য বা অগ্রিম টাকা দেবেন না। কাজের শর্ত যাচাই করুন।",
-                        style = MaterialTheme.typography.bodySmall)
-                }
+                        style = MaterialTheme.t        if (showLogin) {
+            Dialog(
+                onDismissRequest = { if (!busy && signedInAccount != null) showLogin = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFFF3F6FA)) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { if (!busy) appLanguage = "bn" }) { Text("বাংলা", color = if (appLanguage == "bn") Blue else Color.Gray) }
+                            Text("•", modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
+                            TextButton(onClick = { if (!busy) appLanguage = "en" }) { Text("English", color = if (appLanguage == "en") Blue else Color.Gray) }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Surface(shape = CircleShape, color = Color(0xFFE5F0FC), modifier = Modifier.size(88.dp)) {
+                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.Work, null, tint = Blue, modifier = Modifier.size(46.dp)) }
+                        }
+                        Text("কাজের বাজার", translate = false, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Blue)
+                        Text(appText(appLanguage, "কাজ খুঁজুন, কর্মী খুঁজুন, এগিয়ে যান", "Find jobs, find workers, move forward", "काम खोजें", "کام تلاش کریں", "ابحث عن عمل"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(if (signedInAccount != null) appText(appLanguage, "লগইন সম্পন্ন", "Signed in", "लॉग इन", "لاگ اِن", "تم الدخول") else if (isSignUp) appText(appLanguage, "নতুন অ্যাকাউন্ট তৈরি করুন", "Create your account", "खाता बनाएं", "اکاؤنٹ بنائیں", "أنشئ حسابك") else appText(appLanguage, "আপনার অ্যাকাউন্টে প্রবেশ করুন", "Sign in to your account", "लॉग इन", "لاگ اِن", "تسجيل الدخول"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                if (signedInAccount != null) {
+                                    Text("${signedInAccount}")
+                                    Button(onClick = {
+                                        val currentToken = accessToken
+                                        signedInAccount = null; accessToken = null; userId = null; profile = null
+                                        scope.launch {
+                                            if (!currentToken.isNullOrBlank()) AuthRepository.signOut(currentToken)
+                                            withContext(Dispatchers.IO) { SessionStore.clear(appContext) }
+                                        }
+                                        jobMessage = "লগইন ছাড়া অ্যাপে প্রবেশ করা যাবে না।"; showLogin = true
+                                    }, modifier = Modifier.fillMaxWidth()) { Text(appText(appLanguage, "লগআউট", "Log out", "लॉग आउट", "لاگ آؤٹ", "تسجيل الخروج")) }
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(selected = !usePhoneOtp, onClick = { if (!busy) { usePhoneOtp = false; otpSent = false; otp = ""; authMessage = "" } }, label = { Text(appText(appLanguage, "ইমেইল", "Email", "ईमेल", "ای میل", "البريد")) })
+                                        FilterChip(selected = usePhoneOtp, onClick = { if (!busy) { usePhoneOtp = true; emailOtpSent = false; emailOtp = ""; authMessage = "" } }, label = { Text(appText(appLanguage, "মোবাইল OTP", "Mobile OTP", "मोबाइल OTP", "موبائل OTP", "رمز الهاتف")) })
+                                    }
+                                    if (isSignUp && ((!usePhoneOtp && !emailOtpSent) || (usePhoneOtp && !otpSent))) OutlinedTextField(fullName, { fullName = it.take(100) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), label = { Text(appText(appLanguage, "আপনার পূর্ণ নাম", "Full name", "पूरा नाम", "پورا نام", "الاسم الكامل")) }, singleLine = true)
+                                    if (usePhoneOtp) {
+                                        OutlinedTextField(phone, { phone = it.filter { ch -> ch.isDigit() || ch == '+' }.take(16) }, enabled = !busy && !otpSent, modifier = Modifier.fillMaxWidth(), label = { Text(appText(appLanguage, "মোবাইল নম্বর", "Mobile number", "मोबाइल नंबर", "موبائل نمبر", "رقم الهاتف")) }, placeholder = { Text("01XXXXXXXXX") }, singleLine = true)
+                                        if (otpSent) OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(8) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), label = { Text(appText(appLanguage, "SMS-এ পাওয়া OTP", "OTP received by SMS", "SMS OTP", "SMS OTP", "رمز SMS")) }, singleLine = true)
+                                    } else {
+                                        OutlinedTextField(email, { email = it }, enabled = !busy && !emailOtpSent, modifier = Modifier.fillMaxWidth(), label = { Text(appText(appLanguage, "ইমেইল ঠিকানা", "Email address", "ईमेल पता", "ای میل پتہ", "البريد الإلكتروني")) }, placeholder = { Text("name@example.com") }, singleLine = true)
+                                        if (isSignUp && emailOtpSent) {
+                                            OutlinedTextField(emailOtp, { emailOtp = it.filter(Char::isDigit).take(8) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), label = { Text(appText(appLanguage, "ইমেইলে পাওয়া OTP কোড", "Email verification code", "ईमेल OTP", "ای میل OTP", "رمز البريد")) }, singleLine = true)
+                                            TextButton(enabled = !busy, onClick = { busy = true; scope.launch { val resend = AuthRepository.resendEmailOtp(email); busy = false; authMessage = resend.message } }) { Text(appText(appLanguage, "OTP আবার পাঠান", "Resend code", "कोड दोबारा भेजें", "کوڈ دوبارہ بھیجیں", "إعادة إرسال الرمز")) }
+                                        } else {
+                                            OutlinedTextField(password, { password = it }, enabled = !busy, modifier = Modifier.fillMaxWidth(), label = { Text(appText(appLanguage, "পাসওয়ার্ড", "Password", "पासवर्ड", "پاس ورڈ", "كلمة المرور")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                                            if (!isSignUp) TextButton(enabled = !busy, onClick = { authMessage = ""; showForgotPassword = true }) { Text(appText(appLanguage, "পাসওয়ার্ড ভুলে গেছেন?", "Forgot password?", "पासवर्ड भूल गए?", "پاس ورڈ بھول گئے؟", "هل نسيت كلمة المرور؟")) }
+                                        }
+                                    }
+                                    if (authMessage.isNotBlank()) Text(authMessage, color = if (authMessage.contains("সফল") || authMessage.contains("তৈরি হয়েছে") || authMessage.contains("পাঠানোর অনুরোধ সফল")) Color(0xFF18733B) else MaterialTheme.colorScheme.error)
+                                    Button(enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp), onClick = {
+                                        busy = true; authMessage = ""
+                                        scope.launch {
+                                            val result = when {
+                                                !usePhoneOtp && isSignUp && !emailOtpSent -> AuthRepository.signUpEmail(email, password, fullName)
+                                                !usePhoneOtp && isSignUp && emailOtpSent -> AuthRepository.verifyEmailOtp(email, emailOtp)
+                                                !usePhoneOtp -> AuthRepository.signInEmail(email, password)
+                                                !otpSent -> AuthRepository.requestOtp(phone, fullName, isSignUp)
+                                                else -> AuthRepository.verifyOtp(phone, otp)
+                                            }
+                                            busy = false; authMessage = result.message
+                                            if (result.success && !usePhoneOtp && isSignUp && !emailOtpSent && result.accessToken == null) emailOtpSent = true
+                                            else if (result.success && usePhoneOtp && !otpSent) { phone = result.phone ?: phone; otpSent = true }
+                                            else if (result.success && result.accessToken != null) {
+                                                signedInAccount = result.phone ?: result.email; accessToken = result.accessToken; userId = result.userId
+                                                val refresh = result.refreshToken
+                                                val accountLabel = result.phone ?: result.email ?: ""
+                                                if (!refresh.isNullOrBlank() && !result.userId.isNullOrBlank()) withContext(Dispatchers.IO) { SessionStore.save(appContext, SessionStore.SavedSession(refresh, result.userId, accountLabel)) }
+                                                otp = ""; otpSent = false; emailOtp = ""; emailOtpSent = false; showLogin = false
+                                                val token = result.accessToken; val id = result.userId.orEmpty()
+                                                profile = MarketplaceRepository.getProfile(token, id).getOrNull()
+                                                val jobResult = MarketplaceRepository.getPublishedJobs(token); jobs = jobResult.getOrNull().orEmpty()
+                                                if (profile?.role == "admin") { val queues = MarketplaceRepository.getAdminQueues(token); adminJobs = queues.getOrNull()?.first.orEmpty(); adminEmployerRequests = queues.getOrNull()?.second.orEmpty() }
+                                                jobMessage = if (jobResult.isSuccess && jobs.isEmpty()) "এখনো কোনো কাজ প্রকাশিত হয়নি।" else jobResult.exceptionOrNull()?.message ?: "কাজের তালিকা হালনাগাদ হয়েছে।"
+                                            }
+                                        }
+                                    }) {
+                                        Text(when { busy -> appText(appLanguage, "অপেক্ষা করুন…", "Please wait…", "प्रतीक्षा करें", "انتظار کریں", "انتظر"); !usePhoneOtp && isSignUp && emailOtpSent -> appText(appLanguage, "OTP যাচাই করুন", "Verify code", "OTP सत्यापित करें", "OTP کی تصدیق", "تحقق من الرمز"); !usePhoneOtp && isSignUp -> appText(appLanguage, "অ্যাকাউন্ট তৈরি ও OTP পাঠান", "Create account & send code", "खाता बनाएं", "اکاؤنٹ بنائیں", "إنشاء حساب"); !usePhoneOtp -> appText(appLanguage, "লগইন করুন", "Log in", "लॉग इन", "لاگ اِن", "تسجيل الدخول"); otpSent -> appText(appLanguage, "OTP যাচাই করুন", "Verify OTP", "OTP सत्यापित करें", "OTP کی تصدیق", "تحقق من الرمز"); else -> appText(appLanguage, "OTP পাঠান", "Send OTP", "OTP भेजें", "OTP بھیجیں", "إرسال الرمز") })
+                                    }
+                                    OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                                        if (usePhoneOtp && otpSent) { otpSent = false; otp = ""; authMessage = "" }
+                                        else if (!usePhoneOtp && emailOtpSent) { emailOtpSent = false; emailOtp = ""; authMessage = "" }
+                                        else { isSignUp = !isSignUp; authMessage = "" }
+                                    }) {
+                                        Text(if (usePhoneOtp && otpSent) appText(appLanguage, "নম্বর পরিবর্তন", "Change number", "नंबर बदलें", "نمبر تبدیل کریں", "تغيير الرقم") else if (!usePhoneOtp && emailOtpSent) appText(appLanguage, "তথ্য পরিবর্তন", "Change details", "विवरण बदलें", "تفصیلات تبدیل کریں", "تغيير التفاصيل") else if (isSignUp) appText(appLanguage, "আগে অ্যাকাউন্ট আছে? লগইন", "Already have an account? Log in", "खाता है? लॉग इन करें", "اکاؤنٹ ہے؟ لاگ اِن کریں", "لديك حساب؟ سجّل الدخول") else appText(appLanguage, "নতুন অ্যাকাউন্ট তৈরি করুন", "Create a new account", "नया खाता बनाएं", "نیا اکاؤنٹ بنائیں", "إنشاء حساب جديد"))
+                                    }
+                                }
+                            }
+                        }
+                        Text(appText(appLanguage, "নিরাপদ ও সহজ কর্মসংস্থানের প্ল্যাটফর্ম", "A safe and simple work marketplace", "सुरक्षित कार्य बाज़ार", "محفوظ کام کی مارکیٹ", "سوق عمل آمن"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
-        }
 
-        if (showLogin) {
-            AlertDialog(
-                onDismissRequest = { if (!busy && signedInAccount != null) showLogin = false },
-                title = { Text(if (signedInAccount != null) "লগইন হয়েছে" else if (isSignUp) "নতুন অ্যাকাউন্ট খুলুন" else "লগইন করুন") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (signedInAccount != null) {
-                            Text("লগইন করা অ্যাকাউন্ট: $signedInAccount")
-                            Text("নিরাপত্তার জন্য অ্যাপ বন্ধ করলে আবার লগইন করতে হতে পারে।")
-                        } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { if (!busy) { usePhoneOtp = true; authMessage = ""; otpSent = false; emailOtpSent = false; emailOtp = "" } }) {
-                                    Text(if (usePhoneOtp) "✓ মোবাইল OTP" else "মোবাইল OTP")
-                                }
-                                TextButton(onClick = { if (!busy) { usePhoneOtp = false; otpSent = false; otp = ""; authMessage = "" } }) {
-                                    Text(if (!usePhoneOtp) "✓ ইমেইল" else "ইমেইল")
-                                }
-                            }
-                            if (isSignUp && ((!usePhoneOtp && !emailOtpSent) || (usePhoneOtp && !otpSent))) {
-                                OutlinedTextField(value = fullName, onValueChange = { fullName = it }, enabled = !busy, label = { Text("আপনার পূর্ণ নাম") }, singleLine = true)
-                            }
-                            if (usePhoneOtp) {
-                                OutlinedTextField(value = phone, onValueChange = { phone = it.filter { ch -> ch.isDigit() || ch == '+' }.take(16) }, enabled = !busy && !otpSent, label = { Text("মোবাইল নম্বর") }, placeholder = { Text("01XXXXXXXXX") }, singleLine = true)
-                                if (otpSent) OutlinedTextField(value = otp, onValueChange = { otp = it.filter(Char::isDigit).take(8) }, enabled = !busy, label = { Text("SMS-এ পাওয়া OTP কোড") }, singleLine = true)
-                            } else {
-                                OutlinedTextField(value = email, onValueChange = { email = it }, enabled = !busy && !emailOtpSent, label = { Text("ইমেইল ঠিকানা") }, placeholder = { Text("name@example.com") }, singleLine = true)
-                                if (isSignUp && emailOtpSent) {
-                                    OutlinedTextField(value = emailOtp, onValueChange = { emailOtp = it.filter(Char::isDigit).take(8) }, enabled = !busy, label = { Text("ইমেইলে পাওয়া OTP কোড (সর্বোচ্চ ৮ সংখ্যা)") }, singleLine = true)
-                                    TextButton(enabled = !busy, onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            val resend = AuthRepository.resendEmailOtp(email)
-                                            busy = false
-                                            authMessage = resend.message
-                                        }
-                                    }) { Text("OTP আবার পাঠান") }
-                                    Text("ইনবক্সে না পেলে Spam/Junk ফোল্ডার দেখুন।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } else {
-                                    OutlinedTextField(value = password, onValueChange = { password = it }, enabled = !busy, label = { Text("পাসওয়ার্ড") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                                if (!usePhoneOtp && !isSignUp && !emailOtpSent) {
-                                    TextButton(enabled = !busy, onClick = {
-                                        authMessage = ""
-                                        showForgotPassword = true
-                                    }) { Text("পাসওয়ার্ড ভুলে গেছেন?") }
-                                }
-                                }
-                            }
-                        }
-                        if (authMessage.isNotBlank()) Text(authMessage,
-                            color = if (authMessage.contains("সফল") || authMessage.contains("তৈরি হয়েছে") || authMessage.contains("পাঠানোর অনুরোধ সফল")) Color(0xFF18733B) else MaterialTheme.colorScheme.error)
-                    }
-                },
-                confirmButton = {
-                    if (signedInAccount != null) {
-                        TextButton(onClick = {
-                            val currentToken = accessToken
-                            signedInAccount = null; accessToken = null; userId = null; profile = null
-                            scope.launch {
-                                if (!currentToken.isNullOrBlank()) AuthRepository.signOut(currentToken)
-                                withContext(Dispatchers.IO) { SessionStore.clear(appContext) }
-                            }
-                            jobMessage = "লগইন ছাড়া অ্যাপে প্রবেশ করা যাবে না।"; showLogin = true
-                        }) { Text("লগআউট") }
-                    } else {
-                        TextButton(enabled = !busy, onClick = {
-                            busy = true; authMessage = ""
-                            scope.launch {
-                                val result = when {
-                                    !usePhoneOtp && isSignUp && !emailOtpSent -> AuthRepository.signUpEmail(email, password, fullName)
-                                    !usePhoneOtp && isSignUp && emailOtpSent -> AuthRepository.verifyEmailOtp(email, emailOtp)
-                                    !usePhoneOtp -> AuthRepository.signInEmail(email, password)
-                                    !otpSent -> AuthRepository.requestOtp(phone, fullName, isSignUp)
-                                    else -> AuthRepository.verifyOtp(phone, otp)
-                                }
-                                busy = false
-                                authMessage = result.message
-                                if (result.success && !usePhoneOtp && isSignUp && !emailOtpSent && result.accessToken == null) {
-                                    emailOtpSent = true
-                                    authMessage = result.message
-                                } else if (result.success && usePhoneOtp && !otpSent) {
-                                    phone = result.phone ?: phone
-                                    otpSent = true
-                                } else if (result.success && (result.accessToken != null)) {
-                                    signedInAccount = result.phone ?: result.email
-                                    accessToken = result.accessToken
-                                    userId = result.userId
-                                    val newRefreshToken = result.refreshToken
-                                    val accountLabel = result.phone ?: result.email ?: ""
-                                    if (!newRefreshToken.isNullOrBlank() && !result.userId.isNullOrBlank()) {
-                                        withContext(Dispatchers.IO) {
-                                            SessionStore.save(appContext, SessionStore.SavedSession(newRefreshToken, result.userId, accountLabel))
-                                        }
-                                    }
-                                    otp = ""; otpSent = false; emailOtp = ""; emailOtpSent = false
-                                    showLogin = false
-                                    val token = result.accessToken
-                                    val id = result.userId.orEmpty()
-                                    val profileResult = MarketplaceRepository.getProfile(token, id)
-                                    profile = profileResult.getOrNull()
-                                    val jobResult = MarketplaceRepository.getPublishedJobs(token)
-                                    jobs = jobResult.getOrNull().orEmpty()
-                                    if (profile?.role == "admin") {
-                                        val queues = MarketplaceRepository.getAdminQueues(token)
-                                        adminJobs = queues.getOrNull()?.first.orEmpty()
-                                        adminEmployerRequests = queues.getOrNull()?.second.orEmpty()
-                                    }
-                                    jobMessage = if (jobResult.isSuccess && jobs.isEmpty()) "এখনো কোনো কাজ প্রকাশিত হয়নি।" else jobResult.exceptionOrNull()?.message ?: "কাজের তালিকা হালনাগাদ হয়েছে।"
-                                }
-                            }
-                        }) {
-                            Text(if (busy) "অপেক্ষা করুন…" else when {
-                                !usePhoneOtp && isSignUp && emailOtpSent -> "ইমেইল OTP যাচাই করুন"
-                                !usePhoneOtp && isSignUp -> "অ্যাকাউন্ট তৈরি ও OTP পাঠান"
-                                !usePhoneOtp -> "ইমেইল দিয়ে লগইন"
-                                otpSent -> "OTP যাচাই করুন"
-                                else -> "OTP পাঠান"
-                            })
-                        }
-                    }
-                },
-                dismissButton = {
-                    if (signedInAccount == null) {
-                        TextButton(enabled = !busy, onClick = {
-                            if (usePhoneOtp && otpSent) {
-                                otpSent = false; otp = ""; authMessage = "মোবাইল নম্বর পরিবর্তন করতে পারেন。"
-                            } else if (!usePhoneOtp && emailOtpSent) {
-                                emailOtpSent = false; emailOtp = ""; authMessage = "ইমেইল ও তথ্য পরিবর্তন করতে পারেন।"
-                            } else {
-                                isSignUp = !isSignUp; authMessage = ""
-                            }
-                        }) {
-                            Text(if (usePhoneOtp && otpSent) "নম্বর পরিবর্তন" else if (!usePhoneOtp && emailOtpSent) "তথ্য পরিবর্তন" else if (isSignUp) "আগে অ্যাকাউন্ট আছে? লগইন" else "নতুন অ্যাকাউন্ট খুলুন")
-                        }
-                    } else TextButton(onClick = { showLogin = false }) { Text("বন্ধ") }
+nClick = { showLogin = false }) { Text("বন্ধ") }
                 }
             )
         }
