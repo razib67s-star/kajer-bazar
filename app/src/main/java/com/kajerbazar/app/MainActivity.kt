@@ -2255,7 +2255,6 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                         }, modifier = Modifier.fillMaxWidth()) { Text("আবেদন দেখুন") }
                                     }
                                 }
-                            }
                         } else {
                             Text(selectedEmployerJob?.title.orEmpty(), fontWeight = FontWeight.Bold)
                             TextButton(enabled = !busy, onClick = { selectedEmployerJob = null; employerApplications = emptyList() }) { Text("কাজের তালিকায় ফিরুন") }
