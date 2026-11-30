@@ -41,6 +41,8 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var caption by remember { mutableStateOf("") }
+    var postVisibility by remember { mutableStateOf("public") }
+    var visibilityMenuExpanded by remember { mutableStateOf(false) }
     var cameraReviewPhoto by remember { mutableStateOf<Bitmap?>(null) }
     var cameraReviewCaption by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("সর্বশেষ আপডেট দেখুন") }
@@ -87,7 +89,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             require(bytes.isNotEmpty() && bytes.size <= limit) {
                 if (mime.startsWith("video/")) "ভিডিও সর্বোচ্চ ৫০ MB হতে হবে।" else "ছবি সর্বোচ্চ ৮ MB হতে হবে।"
             }
-            MediaRepository.upload(auth, uid, bytes, mime, captionOverride ?: caption)
+            MediaRepository.upload(auth, uid, bytes, mime, captionOverride ?: caption, postVisibility)
         }
         busy = false
         if (result.isSuccess) {
@@ -119,7 +121,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                 val mime = context.contentResolver.getType(uri).orEmpty()
                 val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
                 if (bytes != null) {
-                    val result = MediaRepository.upload(token.orEmpty(), userId.orEmpty(), bytes, mime, postCaption)
+                    val result = MediaRepository.upload(token.orEmpty(), userId.orEmpty(), bytes, mime, postCaption, postVisibility)
                     if (result.isSuccess) success++ else status = result.exceptionOrNull()?.message ?: "ভিডিও আপলোড ব্যর্থ।"
                 }
             }
@@ -147,7 +149,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             }
             val result = if (readError == null) {
                 status = "একটি অ্যালবাম হিসেবে ${selected.size}টি ছবি আপলোড হচ্ছে…"
-                MediaRepository.uploadImages(token.orEmpty(), userId.orEmpty(), selected, postCaption)
+                MediaRepository.uploadImages(token.orEmpty(), userId.orEmpty(), selected, postCaption, postVisibility)
             } else Result.failure(IllegalArgumentException(readError))
             busy = false
             if (result.isSuccess) {
@@ -202,6 +204,14 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         modifier = Modifier.weight(1f), placeholder = { Text("কী ভাবছেন?") },
                         minLines = 1, maxLines = 4)
                 }
+                Box {
+                    TextButton(onClick = { visibilityMenuExpanded = true }) { Text("🔒 ${postVisibilityLabel(postVisibility)} ▾") }
+                    DropdownMenu(expanded = visibilityMenuExpanded, onDismissRequest = { visibilityMenuExpanded = false }) {
+                        listOf("public" to "সবার জন্য (Public)", "followers" to "শুধু ফলোয়ার", "only_me" to "শুধু আমি (Only Me)").forEach { (value, label) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { postVisibility = value; visibilityMenuExpanded = false })
+                        }
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { if (token == null) onLogin() else imagePicker.launch("image/*") },
                         enabled = !busy, modifier = Modifier.weight(1f)) { Text("📷 ছবি") }
@@ -212,7 +222,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         val uid = userId
                         if (auth == null || uid == null) onLogin() else scope.launch {
                             busy = true
-                            val result = MediaRepository.publishText(auth, uid, caption)
+                            val result = MediaRepository.publishText(auth, uid, caption, postVisibility)
                             busy = false
                             if (result.isSuccess) {
                                 caption = ""
@@ -323,6 +333,12 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     }
 }
 
+
+private fun postVisibilityLabel(value: String): String = when (value) {
+    "followers" -> "শুধু ফলোয়ার"
+    "only_me" -> "শুধু আমি"
+    else -> "সবার জন্য"
+}
 
 @Composable
 private fun JobNewsFeedCard(job: MarketplaceRepository.Job, token: String?, onLogin: () -> Unit) {
@@ -448,6 +464,8 @@ private fun MediaPostCard(
     var showEditDialog by remember(post.id) { mutableStateOf(false) }
     var showDeleteDialog by remember(post.id) { mutableStateOf(false) }
     var editCaption by remember(post.id) { mutableStateOf(post.caption) }
+    var editVisibility by remember(post.id) { mutableStateOf(post.visibility) }
+    var editVisibilityMenuExpanded by remember(post.id) { mutableStateOf(false) }
     var postActionBusy by remember(post.id) { mutableStateOf(false) }
     var postActionMessage by remember(post.id) { mutableStateOf("") }
 
@@ -481,6 +499,7 @@ private fun MediaPostCard(
                                 text = { Text("পোস্ট এডিট করুন") },
                                 onClick = {
                                     editCaption = post.caption
+                                    editVisibility = post.visibility
                                     postActionMessage = ""
                                     showPostMenu = false
                                     showEditDialog = true
@@ -498,6 +517,7 @@ private fun MediaPostCard(
                     }
                 }
             }
+            if (userId == post.userId) Text("🔒 ${postVisibilityLabel(post.visibility)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             if (post.caption.isNotBlank()) Text(post.caption, translate = false, style = MaterialTheme.typography.bodyLarge)
             if (post.mediaType == "video") {
                 AndroidView(factory = { ctx ->
@@ -624,6 +644,14 @@ private fun MediaPostCard(
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Box {
+                        TextButton(onClick = { editVisibilityMenuExpanded = true }) { Text("দর্শক: ${postVisibilityLabel(editVisibility)} ▾") }
+                        DropdownMenu(expanded = editVisibilityMenuExpanded, onDismissRequest = { editVisibilityMenuExpanded = false }) {
+                            listOf("public" to "সবার জন্য (Public)", "followers" to "শুধু ফলোয়ার", "only_me" to "শুধু আমি (Only Me)").forEach { (value, label) ->
+                                DropdownMenuItem(text = { Text(label) }, onClick = { editVisibility = value; editVisibilityMenuExpanded = false })
+                            }
+                        }
+                    }
                     Text("পোস্টের ছবি বা ভিডিও অপরিবর্তিত থাকবে।")
                     if (postActionMessage.isNotBlank()) Text(postActionMessage, color = MaterialTheme.colorScheme.error)
                 }
@@ -637,7 +665,7 @@ private fun MediaPostCard(
                     } else scope.launch {
                         postActionBusy = true
                         postActionMessage = ""
-                        val result = MediaRepository.updatePost(auth, post.id, editCaption)
+                        val result = MediaRepository.updatePost(auth, post.id, editCaption, editVisibility)
                         postActionBusy = false
                         if (result.isSuccess) {
                             showEditDialog = false
