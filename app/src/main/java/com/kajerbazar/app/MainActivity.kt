@@ -1403,7 +1403,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                                 )
                                                 busy = false
                                                 if (result.isSuccess) {
-                                                    adminWorkerVerificationRequests = adminWorkerVerificationRequests.filterNot { it.id != verification.id }
+                                                    adminWorkerVerificationRequests = adminWorkerVerificationRequests.filterNot { it.id == verification.id }
                                                     adminVerificationNotes = adminVerificationNotes - verification.id
                                                 }
                                                 jobMessage = if (result.isSuccess) "কর্মী যাচাইকরণ আবেদন প্রত্যাখ্যান হয়েছে।" else result.exceptionOrNull()?.message ?: "প্রত্যাখ্যান করা যায়নি।"
