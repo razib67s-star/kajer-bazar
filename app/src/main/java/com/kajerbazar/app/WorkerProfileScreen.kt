@@ -240,7 +240,7 @@ fun WorkerProfileScreen(
                         WorkerInfo("যোগাযোগ", profile.contactPhone)
                     } else {
                         Text(
-                            "গোপনীয়তার জন্য স্থায়ী ঠিকানা ও ব্যক্তিগত ফোন নম্বর শুধু প্রোফাইল মালিক দেখতে পারবেন।",
+                            "গোপনীয়তার জন্য ঠিকানা ও ব্যক্তিগত ফোন নম্বর শুধু প্রোফাইল মালিক দেখতে পারবেন।",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
