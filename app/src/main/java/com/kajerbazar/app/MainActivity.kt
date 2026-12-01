@@ -191,6 +191,10 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     var maintenanceMode by remember { mutableStateOf(false) }
     var settingsSaving by remember { mutableStateOf(false) }
     var showDeleteAccountConfirm by remember { mutableStateOf(false) }
+    var showChangePassword by remember { mutableStateOf(false) }
+    var changePasswordValue by remember { mutableStateOf("") }
+    var confirmChangePasswordValue by remember { mutableStateOf("") }
+    var changePasswordMessage by remember { mutableStateOf("") }
     var usePhoneOtp by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -2112,6 +2116,11 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text(if (profile?.role == "worker") "কর্মী প্রোফাইল সম্পাদনা করুন" else "প্রোফাইল সম্পাদনা করুন") }
+                            OutlinedButton(
+                                enabled = !busy && !settingsSaving && !accessToken.isNullOrBlank(),
+                                onClick = { changePasswordValue = ""; confirmChangePasswordValue = ""; changePasswordMessage = ""; showChangePassword = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("পাসওয়ার্ড পরিবর্তন করুন") }
                             if (profile?.role != "admin") {
                                 OutlinedButton(
                                     enabled = !busy && !settingsSaving,
@@ -2144,6 +2153,50 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     }) { Text(if (settingsSaving) "সংরক্ষণ হচ্ছে…" else "সেটিংস সংরক্ষণ") }
                 },
                 dismissButton = { TextButton(enabled = !settingsSaving, onClick = { showAppSettings = false }) { Text("বন্ধ") } }
+            )
+        }
+
+        if (showChangePassword) {
+            AlertDialog(
+                onDismissRequest = { if (!busy) showChangePassword = false },
+                title = { Text("পাসওয়ার্ড পরিবর্তন") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।")
+                        OutlinedTextField(changePasswordValue, { changePasswordValue = it.take(128) }, label = { Text("নতুন পাসওয়ার্ড") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                        OutlinedTextField(confirmChangePasswordValue, { confirmChangePasswordValue = it.take(128) }, label = { Text("নতুন পাসওয়ার্ড আবার লিখুন") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                        if (changePasswordMessage.isNotBlank()) Text(changePasswordMessage, color = if (changePasswordMessage.contains("সফল")) Color(0xFF18733B) else MaterialTheme.colorScheme.error)
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !busy, onClick = {
+                        when {
+                            changePasswordValue.length < 8 -> changePasswordMessage = "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।"
+                            changePasswordValue != confirmChangePasswordValue -> changePasswordMessage = "দুইটি পাসওয়ার্ড এক নয়।"
+                            accessToken.isNullOrBlank() -> changePasswordMessage = "সেশন শেষ হয়েছে। আবার লগইন করুন।"
+                            else -> {
+                                busy = true
+                                scope.launch {
+                                    val result = AuthRepository.updatePassword(accessToken.orEmpty(), changePasswordValue)
+                                    busy = false
+                                    changePasswordMessage = result.message
+                                    if (result.success) {
+                                        changePasswordValue = ""
+                                        confirmChangePasswordValue = ""
+                                    }
+                                }
+                            }
+                        }
+                    }) { Text(if (busy) "সংরক্ষণ হচ্ছে…" else "পাসওয়ার্ড সংরক্ষণ করুন") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !busy, onClick = {
+                        showChangePassword = false
+                        changePasswordValue = ""
+                        confirmChangePasswordValue = ""
+                        changePasswordMessage = ""
+                    }) { Text("বন্ধ") }
+                }
             )
         }
 
