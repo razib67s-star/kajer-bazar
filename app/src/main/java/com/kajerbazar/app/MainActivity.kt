@@ -898,6 +898,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                         Text("অ্যাপ রক্ষণাবেক্ষণ চলছে। কিছু সুবিধা সাময়িকভাবে সীমিত থাকতে পারে।", modifier = Modifier.padding(12.dp))
                     }
                 }
+                item { StoriesSection(token = accessToken, userId = userId, onLogin = { showLogin = true }) }
                 item {
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
