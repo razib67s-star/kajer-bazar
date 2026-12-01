@@ -230,10 +230,11 @@ object MediaRepository {
             }
         }
 
-    suspend fun getComments(postId: String): Result<List<Comment>> = withContext(Dispatchers.IO) {
+    suspend fun getComments(token: String, postId: String): Result<List<Comment>> = withContext(Dispatchers.IO) {
         runCatching {
+            require(token.isNotBlank()) { "মন্তব্য দেখতে লগইন করুন।" }
             val pid = URLEncoder.encode(postId, "UTF-8")
-            val (status, body) = request("/rest/v1/media_post_comments?select=id,post_id,user_id,body,created_at,author_name,author_avatar_url&post_id=eq.$pid&order=created_at.asc&limit=200", null)
+            val (status, body) = request("/rest/v1/media_post_comments?select=id,post_id,user_id,body,created_at,author_name,author_avatar_url&post_id=eq.$pid&order=created_at.asc&limit=200", token)
             if (status !in 200..299) error("মন্তব্য লোড হয়নি ($status): $body")
             val rows = JSONArray(body)
             (0 until rows.length()).map { i ->
