@@ -179,13 +179,18 @@ object MediaRepository {
             runCatching {
                 // Remove the media through the Storage API before deleting its post row.
                 val paths = post.mediaUrls.mapNotNull { url ->
-                    val prefix = BuildConfig.SUPABASE_URL.trimEnd('/') +
+                    // Feed media URLs are signed URLs (not public object URLs).
+                    // Extract the bucket-relative object path from either URL form.
+                    val encodedPath = android.net.Uri.parse(url).encodedPath.orEmpty()
+                    val marker = listOf(
+                        "/storage/v1/object/sign/community-media/",
                         "/storage/v1/object/public/community-media/"
-                    if (url.startsWith(prefix)) {
-                        url.removePrefix(prefix).split("/").joinToString("/") {
-                            java.net.URLDecoder.decode(it, "UTF-8")
+                    ).firstOrNull { encodedPath.contains(it) }
+                    marker?.let {
+                        encodedPath.substringAfter(it).split("/").joinToString("/") { segment ->
+                            java.net.URLDecoder.decode(segment, "UTF-8")
                         }
-                    } else null
+                    }?.takeIf { it.isNotBlank() }
                 }.distinct()
                 if (paths.isNotEmpty()) {
                     // Supabase Storage removes objects with DELETE /object/{bucket}
