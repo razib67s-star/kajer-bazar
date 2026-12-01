@@ -49,8 +49,10 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     var status by remember { mutableStateOf("সর্বশেষ আপডেট দেখুন") }
     var busy by remember { mutableStateOf(false) }
     var posts by remember { mutableStateOf<List<MediaRepository.Post>>(emptyList()) }
+    var followingPosts by remember { mutableStateOf<List<MediaRepository.Post>>(emptyList()) }
     var jobs by remember { mutableStateOf<List<MarketplaceRepository.Job>>(emptyList()) }
     var pagePosts by remember { mutableStateOf<List<CommunityPagesRepository.PagePost>>(emptyList()) }
+    var followingPagePosts by remember { mutableStateOf<List<CommunityPagesRepository.PagePost>>(emptyList()) }
     var liveRoomUrl by remember { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf("সব") }
     var feedSearch by remember { mutableStateOf("") }
@@ -62,11 +64,20 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             val result = MediaRepository.feed(token, userId)
             val jobResult = MarketplaceRepository.getPublishedJobsPublic()
             val pageResult = CommunityPagesRepository.pages(token, userId)
-            val pageFeedResult = CommunityPagesRepository.latestPageFeed(token, pageResult.getOrNull().orEmpty())
+            val availablePages = pageResult.getOrNull().orEmpty()
+            val pageFeedResult = CommunityPagesRepository.latestPageFeed(token, availablePages)
+            val followingResult = if (!token.isNullOrBlank() && !userId.isNullOrBlank())
+                MediaRepository.followingFeed(token, userId)
+            else Result.success(emptyList())
+            val followingPageResult = CommunityPagesRepository.latestPageFeed(
+                token, availablePages.filter { it.followedByMe }
+            )
             // Keep the last successful feed visible if a refresh request temporarily fails.
             if (result.isSuccess) posts = result.getOrNull().orEmpty()
             if (jobResult.isSuccess) jobs = jobResult.getOrNull().orEmpty()
             if (pageFeedResult.isSuccess) pagePosts = pageFeedResult.getOrNull().orEmpty()
+            if (followingResult.isSuccess) followingPosts = followingResult.getOrNull().orEmpty()
+            if (followingPageResult.isSuccess) followingPagePosts = followingPageResult.getOrNull().orEmpty()
             status = when {
                 result.isFailure && jobResult.isFailure && pageFeedResult.isFailure ->
                     "নিউজ ফিড আপডেট হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"
@@ -146,9 +157,14 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
 
     LaunchedEffect(token, userId) { refresh() }
     val entries = buildList {
-        jobs.forEach { add(NewsFeedEntry(it.createdAt, "job", job = it)) }
-        posts.forEach { add(NewsFeedEntry(it.createdAt, it.mediaType, post = it)) }
-        pagePosts.forEach { add(NewsFeedEntry(it.createdAt, "page", pagePost = it)) }
+        if (selectedFilter == "অনুসরণ") {
+            followingPosts.forEach { add(NewsFeedEntry(it.createdAt, it.mediaType, post = it)) }
+            followingPagePosts.forEach { add(NewsFeedEntry(it.createdAt, "page", pagePost = it)) }
+        } else {
+            jobs.forEach { add(NewsFeedEntry(it.createdAt, "job", job = it)) }
+            posts.forEach { add(NewsFeedEntry(it.createdAt, it.mediaType, post = it)) }
+            pagePosts.forEach { add(NewsFeedEntry(it.createdAt, "page", pagePost = it)) }
+        }
     }.filter { entry ->
         val matchesFilter = when (selectedFilter) {
             "ছবি" -> entry.kind == "image"
@@ -294,7 +310,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             }
         )
         Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("সব", "কাজ", "লেখা", "ছবি", "ভিডিও", "পেজ", "সংরক্ষিত").forEach { filter ->
+            listOf("সব", "অনুসরণ", "কাজ", "লেখা", "ছবি", "ভিডিও", "পেজ", "সংরক্ষিত").forEach { filter ->
                 FilterChip(selected = selectedFilter == filter, onClick = { selectedFilter = filter },
                     label = { Text(filter) })
             }
