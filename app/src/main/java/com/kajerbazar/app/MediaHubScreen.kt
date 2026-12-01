@@ -300,13 +300,29 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(22.dp),
                     horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("📰", style = MaterialTheme.typography.headlineMedium)
-                    Text(if (selectedFilter == "সব") "এখনো কোনো পোস্ট নেই" else "এই বিভাগে এখনো কোনো পোস্ট নেই",
-                        fontWeight = FontWeight.SemiBold)
-                    Text("আপনার কাজের খবর, অভিজ্ঞতা বা ছবি দিয়ে প্রথম পোস্টটি করুন।",
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (feedSearch.isNotBlank()) "🔎" else "📰",
+                        style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        when {
+                            feedSearch.isNotBlank() -> "“$feedSearch” দিয়ে কিছু পাওয়া যায়নি"
+                            selectedFilter == "সব" -> "এখনো কোনো পোস্ট নেই"
+                            else -> "এই বিভাগে এখনো কোনো পোস্ট নেই"
+                        },
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        if (feedSearch.isNotBlank()) "বানান ঠিক আছে কি না দেখুন, অথবা অন্য শব্দ দিয়ে খুঁজুন।"
+                        else "আপনার কাজের খবর, অভিজ্ঞতা বা ছবি দিয়ে প্রথম পোস্টটি করুন।",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (feedSearch.isNotBlank() || selectedFilter != "সব") {
+                        OutlinedButton(onClick = {
+                            feedSearch = ""
+                            selectedFilter = "সব"
+                        }) { Text("সব পোস্ট দেখুন") }
+                    }
                 }
             }
         }
