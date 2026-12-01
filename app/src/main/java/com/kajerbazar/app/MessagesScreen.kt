@@ -79,10 +79,12 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
             loading = true
             val directoryResult = MessageRepository.directory(auth, uid)
             val messageResult = MessageRepository.allMessages(auth, uid)
-            people = directoryResult.getOrNull().orEmpty()
-            messages = messageResult.getOrNull().orEmpty()
-            error = directoryResult.exceptionOrNull()?.message
-                ?: messageResult.exceptionOrNull()?.message.orEmpty()
+            if (directoryResult.isSuccess) people = directoryResult.getOrNull().orEmpty()
+            if (messageResult.isSuccess) messages = messageResult.getOrNull().orEmpty()
+            error = listOfNotNull(
+                directoryResult.exceptionOrNull()?.message,
+                messageResult.exceptionOrNull()?.message
+            ).joinToString("\\n")
             loading = false
         }
     }
@@ -127,7 +129,13 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                 delay(if (selectedPerson == null) 15000L else 4000L)
                 val activeChat = selectedPerson
                 if (activeChat == null) {
-                    messages = MessageRepository.allMessages(auth, uid).getOrNull().orEmpty()
+                    val inboxResult = MessageRepository.allMessages(auth, uid)
+                    if (inboxResult.isSuccess) {
+                        messages = inboxResult.getOrNull().orEmpty()
+                        error = ""
+                    } else {
+                        error = inboxResult.exceptionOrNull()?.message ?: "ইনবক্স আপডেট করা যায়নি।"
+                    }
                 } else {
                     val result = MessageRepository.thread(auth, uid, activeChat.id)
                     if (result.isSuccess) {
