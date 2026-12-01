@@ -15,7 +15,8 @@ object MarketplaceRepository {
         val workType: String, val skills: String, val avatarUrl: String, val coverUrl: String,
         val organizationName: String, val organizationType: String, val organizationDetails: String,
         val contactPerson: String, val experience: String, val availability: String,
-        val expectedWage: String, val portfolio: String, val isVerified: Boolean = false
+        val expectedWage: String, val portfolio: String, val isVerified: Boolean = false,
+        val profileVisibility: String = "public"
     )
     data class Job(val id: String, val title: String, val description: String, val category: String, val district: String, val upazila: String, val wagePaisa: Long, val createdAt: String = "")
     data class AdminContentReport(
@@ -75,6 +76,13 @@ object MarketplaceRepository {
                 JSONObject().put("p_profile_id", userId)
             )
             val isVerified = verificationStatus in 200..299 && verificationBody.trim() == "true"
+            val (visibilityStatus, visibilityBody) = request(
+                "/rest/v1/rpc/get_my_profile_visibility",
+                token,
+                "POST",
+                JSONObject()
+            )
+            val profileVisibility = if (visibilityStatus in 200..299) visibilityBody.trim().trim('"').takeIf { it in setOf("public", "private") } ?: "public" else "public"
             Profile(
                 row.optString("full_name"), row.optString("role", "worker"),
                 row.optString("district"), row.optString("upazila"),
@@ -84,8 +92,21 @@ object MarketplaceRepository {
                 row.optString("organization_name"), row.optString("organization_type"),
                 row.optString("organization_details"), row.optString("contact_person"),
                 row.optString("experience"), row.optString("availability"),
-                row.optString("expected_wage"), row.optString("portfolio"), isVerified
+                row.optString("expected_wage"), row.optString("portfolio"), isVerified, profileVisibility
             )
+        }
+    }
+
+    suspend fun setMyProfileVisibility(token: String, visibility: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(visibility in setOf("public", "private")) { "প্রোফাইলের দৃশ্যমানতা সঠিক নয়।" }
+            val (status, body) = request(
+                "/rest/v1/rpc/set_my_profile_visibility",
+                token,
+                "POST",
+                JSONObject().put("p_visibility", visibility)
+            )
+            if (status !in 200..299) error("প্রোফাইলের গোপনীয়তা সংরক্ষণ হয়নি ($status): $body")
         }
     }
 
