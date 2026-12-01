@@ -525,7 +525,7 @@ private fun MediaPostCard(
             if (post.caption.isNotBlank()) Text(post.caption, translate = false, style = MaterialTheme.typography.bodyLarge)
             if (post.mediaType == "video") {
                 AndroidView(factory = { ctx ->
-                    VideoView(ctx).apply { setMediaController(MediaController(ctx)); setVideoURI(Uri.parse(post.url)) }
+                    VideoView(ctx).apply { setMediaController(MediaController(ctx)); setVideoURI(Uri.parse(post.url)); setOnPreparedListener { player -> player.start() } }
                 }, modifier = Modifier.fillMaxWidth().height(230.dp))
             } else if (post.mediaType == "image") {
                 if (post.mediaUrls.size <= 1) {
