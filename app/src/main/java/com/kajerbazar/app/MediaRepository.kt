@@ -149,7 +149,11 @@ object MediaRepository {
                 val paths = (0 until rawUrls.length()).map { rawUrls.optString(it) }.filter { it.isNotBlank() }
                     .ifEmpty { listOf(rawPath).filter { it.isNotBlank() } }
                 val auth = token ?: error("পোস্ট দেখতে লগইন করুন।")
-                val mediaUrls = paths.map { path -> signedMediaUrl(auth, path) }
+                // A single missing/blocked storage object must not hide every other feed post.
+                // Keep the post text and metadata visible even if one media URL cannot be signed.
+                val mediaUrls = paths.mapNotNull { path ->
+                    runCatching { signedMediaUrl(auth, path) }.getOrNull()
+                }
                 val mediaUrl = mediaUrls.firstOrNull().orEmpty()
                 Post(row.getString("id"), row.getString("user_id"), row.getString("media_type"),
                     mediaUrl, mediaUrls,
