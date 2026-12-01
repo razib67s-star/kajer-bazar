@@ -64,13 +64,26 @@ object MessageRepository {
         }
     }
 
+    private val signedChatImageUrlCache = mutableMapOf<String, Pair<String, Long>>()
+
     private fun signedChatImageUrl(token: String, path: String): String {
+        val now = System.currentTimeMillis()
+        synchronized(signedChatImageUrlCache) {
+            signedChatImageUrlCache[path]?.let { cached ->
+                if (cached.second > now + 60_000L) return cached.first
+                signedChatImageUrlCache.remove(path)
+            }
+        }
         val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
         val (code, body) = request("/storage/v1/object/sign/community-media/$encoded", token, "POST", JSONObject().put("expiresIn", 3600))
         if (code !in 200..299) error("চ্যাটের ছবি লোড হয়নি ($code): $body")
         val signed = JSONObject(body).optString("signedURL").ifBlank { JSONObject(body).optString("signedUrl") }
         if (signed.isBlank()) error("চ্যাটের ছবির নিরাপদ লিংক পাওয়া যায়নি।")
-        return if (signed.startsWith("http")) signed else BuildConfig.SUPABASE_URL.trimEnd('/') + if (signed.startsWith("/")) signed else "/$signed"
+        val resolved = if (signed.startsWith("http")) signed else BuildConfig.SUPABASE_URL.trimEnd('/') + if (signed.startsWith("/")) signed else "/$signed"
+        synchronized(signedChatImageUrlCache) {
+            signedChatImageUrlCache[path] = resolved to (now + 50 * 60 * 1000L)
+        }
+        return resolved
     }
 
     private fun resolveMessageBody(token: String, body: String): String {
