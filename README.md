@@ -55,3 +55,13 @@ GitHub Actions-এর **Build Kajer Bazar APK** workflow debug APK তৈরি 
 - Production চালুর আগে security, legal, privacy, moderation ও payment review আবশ্যক।
 
 বিস্তারিত: [BACKEND_SETUP_BN.md](BACKEND_SETUP_BN.md), [PAYMENTS_SETUP_BN.md](PAYMENTS_SETUP_BN.md), [ROADMAP_BN.md](ROADMAP_BN.md)।
+
+
+## সাম্প্রতিক পর্যালোচনা — ১ ডিসেম্বর ২০২৬
+- অ্যাকাউন্ট সেটিংসে সাইন-ইন অবস্থায় পাসওয়ার্ড পরিবর্তনের UI/ফ্লো যুক্ত হয়েছে; বাস্তব ব্যবহারকারী দিয়ে end-to-end পরীক্ষা এখনো করতে হবে।
+- ফোন OTP স্ক্রিনে SMS পুনরায় পাঠানোর অ্যাকশন যুক্ত হয়েছে; SMS provider configuration ও বাস্তব ডেলিভারি এখনো বাহ্যিকভাবে যাচাই করা হয়নি।
+- নিউজ ফিডে সার্চ, খালি/ফলাফল-না-পাওয়া অবস্থা, refresh ব্যর্থ হলে আগের পোস্ট ধরে রাখা এবং কোনো একটি মিডিয়া URL ব্যর্থ হলেও পোস্ট দৃশ্যমান রাখার উন্নয়ন যুক্ত হয়েছে।
+- পোস্ট প্রকাশের আগে Facebook-ধাঁচের মিডিয়া প্রিভিউ যুক্ত হয়েছে; বাস্তব ক্যামেরা/গ্যালারি ও বিভিন্ন ডিভাইসে পরীক্ষা বাকি।
+- Messenger inbox-এ All/Unread filter, empty state এবং private image URL refresh/polling-এর নির্ভরযোগ্যতা উন্নত করার কোড যুক্ত হয়েছে; দুই অ্যাকাউন্টে বাস্তব মেসেজ আদান-প্রদান পরীক্ষা বাকি।
+- Supabase `media_stories.user_id` foreign key-এর জন্য `media_stories_user_id_idx` index যোগ করা হয়েছে। Database migration সফলভাবে প্রয়োগ ও index উপস্থিতি SQL দিয়ে যাচাই করা হয়েছে। একই SQL `supabase/migrations/20261201175000_index_media_stories_user_id.sql`-এ সংরক্ষিত।
+- এই পর্যালোচনায় নতুন Android CI run-এর ফল পাওয়া যায়নি; তাই নতুন APK build/emulator test সফল বলা হচ্ছে না।
