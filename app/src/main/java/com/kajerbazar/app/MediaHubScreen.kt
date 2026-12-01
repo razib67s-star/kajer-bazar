@@ -53,6 +53,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     var pagePosts by remember { mutableStateOf<List<CommunityPagesRepository.PagePost>>(emptyList()) }
     var liveRoomUrl by remember { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf("সব") }
+    var feedSearch by remember { mutableStateOf("") }
 
     fun refresh() {
         scope.launch {
@@ -169,7 +170,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         posts.forEach { add(NewsFeedEntry(it.createdAt, it.mediaType, post = it)) }
         pagePosts.forEach { add(NewsFeedEntry(it.createdAt, "page", pagePost = it)) }
     }.filter { entry ->
-        when (selectedFilter) {
+        val matchesFilter = when (selectedFilter) {
             "ছবি" -> entry.kind == "image"
             "ভিডিও" -> entry.kind == "video"
             "লেখা" -> entry.kind == "text"
@@ -178,6 +179,19 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             "সংরক্ষিত" -> entry.post?.savedByMe == true
             else -> true
         }
+        val query = feedSearch.trim()
+        val matchesSearch = query.isBlank() || listOfNotNull(
+            entry.post?.caption,
+            entry.post?.authorName,
+            entry.job?.title,
+            entry.job?.description,
+            entry.job?.category,
+            entry.job?.district,
+            entry.job?.upazila,
+            entry.pagePost?.pageName,
+            entry.pagePost?.body
+        ).any { it.contains(query, ignoreCase = true) }
+        matchesFilter && matchesSearch
     }.sortedByDescending { it.createdAt }
 
 
@@ -254,6 +268,17 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             }
         }
 
+        OutlinedTextField(
+            value = feedSearch,
+            onValueChange = { feedSearch = it.take(100) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("পোস্ট বা কাজ খুঁজুন") },
+            placeholder = { Text("নাম, লেখা, কাজের ধরন বা জেলা") },
+            trailingIcon = {
+                if (feedSearch.isNotBlank()) TextButton(onClick = { feedSearch = "" }) { Text("মুছুন") }
+            }
+        )
         Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("সব", "কাজ", "লেখা", "ছবি", "ভিডিও", "পেজ", "সংরক্ষিত").forEach { filter ->
                 FilterChip(selected = selectedFilter == filter, onClick = { selectedFilter = filter },
