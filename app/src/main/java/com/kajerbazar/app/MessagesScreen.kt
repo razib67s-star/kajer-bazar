@@ -62,7 +62,12 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                                 (it.senderId == uid && it.receiverId == peer.id) ||
                                     (it.senderId == peer.id && it.receiverId == uid)
                             } + refreshed.getOrNull().orEmpty()
-                            MessageRepository.markRead(auth, uid, peer.id)
+                            val readResult = MessageRepository.markRead(auth, uid, peer.id)
+                            if (readResult.isFailure) {
+                                error = readResult.exceptionOrNull()?.message ?: "ছবি পাঠানো হয়েছে, তবে পড়ার অবস্থা আপডেট হয়নি।"
+                            }
+                        } else {
+                            error = refreshed.exceptionOrNull()?.message ?: "ছবি পাঠানো হয়েছে, কিন্তু কথোপকথন রিফ্রেশ হয়নি।"
                         }
                     } else error = sent.exceptionOrNull()?.message ?: "ছবির বার্তা পাঠানো যায়নি।"
                 } else error = uploaded.exceptionOrNull()?.message ?: "ছবি আপলোড হয়নি।"
