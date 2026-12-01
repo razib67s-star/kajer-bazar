@@ -54,6 +54,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     var liveRoomUrl by remember { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf("সব") }
     var feedSearch by remember { mutableStateOf("") }
+    var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
 
     fun refresh() {
         scope.launch {
@@ -134,33 +135,12 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         }
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isNotEmpty()) scope.launch {
-            if (uris.size > 10) { status = "এক পোস্টে সর্বোচ্চ ১০টি ছবি নির্বাচন করুন।"; return@launch }
-            val postCaption = caption
-            busy = true
-            status = "ছবি প্রস্তুত হচ্ছে…"
-            val selected = mutableListOf<Pair<ByteArray, String>>()
-            var readError: String? = null
-            for (uri in uris) {
-                val mime = context.contentResolver.getType(uri).orEmpty()
-                if (!mime.startsWith("image/")) { readError = "নির্বাচিত ফাইলের মধ্যে অসমর্থিত ছবি আছে।"; break }
-                val bytes = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                }
-                if (bytes == null) { readError = "একটি ছবি পড়া যায়নি। আবার নির্বাচন করুন।"; break }
-                if (bytes.size > 8 * 1024 * 1024) { readError = "প্রতিটি ছবি সর্বোচ্চ ৮ MB হতে হবে।"; break }
-                selected.add(bytes to mime)
+        if (uris.isNotEmpty()) {
+            if (uris.size > 10) status = "এক পোস্টে সর্বোচ্চ ১০টি ছবি নির্বাচন করুন।"
+            else {
+                selectedImageUris = uris
+                status = "${uris.size}টি ছবি পোস্টের জন্য প্রস্তুত। ক্যাপশন লিখে পোস্ট করুন।"
             }
-            val result = if (readError == null) {
-                status = "একটি অ্যালবাম হিসেবে ${selected.size}টি ছবি আপলোড হচ্ছে…"
-                MediaRepository.uploadImages(token.orEmpty(), userId.orEmpty(), selected, postCaption, postVisibility)
-            } else Result.failure(IllegalArgumentException(readError))
-            busy = false
-            if (result.isSuccess) {
-                caption = ""
-                status = "${selected.size}টি ছবি একটি পোস্টে প্রকাশ হয়েছে।"
-                refresh()
-            } else status = result.exceptionOrNull()?.message ?: "ছবির অ্যালবাম প্রকাশ হয়নি।"
         }
     }
 
@@ -224,6 +204,19 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         modifier = Modifier.weight(1f), placeholder = { Text("কী ভাবছেন?") },
                         minLines = 1, maxLines = 4)
                 }
+                if (selectedImageUris.isNotEmpty()) {
+                    Text("${selectedImageUris.size}টি ছবি যোগ করা হয়েছে", style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        selectedImageUris.forEachIndexed { index, uri ->
+                            Box {
+                                AsyncImage(model = uri, contentDescription = "নির্বাচিত ছবি ${index + 1}", modifier = Modifier.size(112.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Crop)
+                                IconButton(onClick = { selectedImageUris = selectedImageUris.filterIndexed { i, _ -> i != index } }, modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd)) {
+                                    Text("✕", color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                }
                 Box {
                     TextButton(onClick = { visibilityMenuExpanded = true }) { Text("🔒 ${postVisibilityLabel(postVisibility)} ▾") }
                     DropdownMenu(expanded = visibilityMenuExpanded, onDismissRequest = { visibilityMenuExpanded = false }) {
@@ -242,15 +235,35 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         val uid = userId
                         if (auth == null || uid == null) onLogin() else scope.launch {
                             busy = true
-                            val result = MediaRepository.publishText(auth, uid, caption, postVisibility)
+                            val result = if (selectedImageUris.isNotEmpty()) {
+                                status = "ছবিগুলো আপলোড হচ্ছে…"
+                                val selected = mutableListOf<Pair<ByteArray, String>>()
+                                var errorText: String? = null
+                                for (uri in selectedImageUris) {
+                                    val mime = context.contentResolver.getType(uri).orEmpty()
+                                    val bytes = withContext(Dispatchers.IO) {
+                                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                    }
+                                    if (!mime.startsWith("image/") || bytes == null) {
+                                        errorText = "নির্বাচিত ছবি পড়া যায়নি। আবার নির্বাচন করুন।"; break
+                                    }
+                                    if (bytes.size > 8 * 1024 * 1024) {
+                                        errorText = "প্রতিটি ছবি সর্বোচ্চ ৮ MB হতে হবে।"; break
+                                    }
+                                    selected.add(bytes to mime)
+                                }
+                                if (errorText != null) Result.failure(IllegalArgumentException(errorText))
+                                else MediaRepository.uploadImages(auth, uid, selected, caption, postVisibility)
+                            } else MediaRepository.publishText(auth, uid, caption, postVisibility)
                             busy = false
                             if (result.isSuccess) {
                                 caption = ""
-                                status = "আপনার লেখা পোস্ট প্রকাশ হয়েছে।"
+                                selectedImageUris = emptyList()
+                                status = if (selectedImageUris.isNotEmpty()) "ছবি ও ক্যাপশন পোস্ট হয়েছে।" else "আপনার পোস্ট প্রকাশ হয়েছে।"
                                 refresh()
                             } else status = result.exceptionOrNull()?.message ?: "পোস্ট প্রকাশ হয়নি।"
                         }
-                    }, enabled = !busy && caption.isNotBlank(), modifier = Modifier.weight(1f)) {
+                    }, enabled = !busy && (caption.isNotBlank() || selectedImageUris.isNotEmpty()), modifier = Modifier.weight(1f)) {
                         Text(if (busy) "অপেক্ষা" else "পোস্ট")
                     }
                 }
