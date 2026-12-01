@@ -261,8 +261,22 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                                     contentScale = ContentScale.Crop
                                 )
                             } else Text(message.body, translate = false)
-                            Text(message.createdAt.take(16).replace("T", " "),
-                                style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(message.createdAt.take(16).replace("T", " "),
+                                    style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                                if (message.senderId == userId) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        if (message.readAt != null) "✓✓ দেখা হয়েছে" else "✓ পাঠানো হয়েছে",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (message.readAt != null) MaterialTheme.colorScheme.primary else Color.Gray
+                                    )
+                                }
+                            }
                         }
                     }
                 }
