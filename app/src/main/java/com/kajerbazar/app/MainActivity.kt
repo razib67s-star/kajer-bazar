@@ -1621,7 +1621,17 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                             }
                             if (usePhoneOtp) {
                                 OutlinedTextField(value = phone, onValueChange = { phone = it.filter { ch -> ch.isDigit() || ch == '+' }.take(16) }, enabled = !busy && !otpSent, label = { Text("মোবাইল নম্বর") }, placeholder = { Text("01XXXXXXXXX") }, singleLine = true)
-                                if (otpSent) OutlinedTextField(value = otp, onValueChange = { otp = it.filter(Char::isDigit).take(8) }, enabled = !busy, label = { Text("SMS-এ পাওয়া OTP কোড") }, singleLine = true)
+                                if (otpSent) {
+                                    OutlinedTextField(value = otp, onValueChange = { otp = it.filter(Char::isDigit).take(8) }, enabled = !busy, label = { Text("SMS-এ পাওয়া OTP কোড") }, singleLine = true)
+                                    TextButton(enabled = !busy, onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val resend = AuthRepository.requestOtp(phone, fullName, isSignUp)
+                                            busy = false
+                                            authMessage = resend.message
+                                        }
+                                    }) { Text("SMS OTP আবার পাঠান") }
+                                }
                             } else {
                                 OutlinedTextField(value = email, onValueChange = { email = it }, enabled = !busy && !emailOtpSent, label = { Text("ইমেইল ঠিকানা") }, placeholder = { Text("name@example.com") }, singleLine = true)
                                 if (isSignUp && emailOtpSent) {
