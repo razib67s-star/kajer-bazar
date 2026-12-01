@@ -61,13 +61,15 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             val jobResult = MarketplaceRepository.getPublishedJobsPublic()
             val pageResult = CommunityPagesRepository.pages(token, userId)
             val pageFeedResult = CommunityPagesRepository.latestPageFeed(token, pageResult.getOrNull().orEmpty())
-            posts = result.getOrNull().orEmpty()
-            jobs = jobResult.getOrNull().orEmpty()
-            pagePosts = pageFeedResult.getOrNull().orEmpty()
+            // Keep the last successful feed visible if a refresh request temporarily fails.
+            if (result.isSuccess) posts = result.getOrNull().orEmpty()
+            if (jobResult.isSuccess) jobs = jobResult.getOrNull().orEmpty()
+            if (pageFeedResult.isSuccess) pagePosts = pageFeedResult.getOrNull().orEmpty()
             status = when {
-                result.isFailure && jobResult.isFailure && pageFeedResult.isFailure -> "নিউজ ফিড লোড হয়নি।"
-                result.isFailure -> result.exceptionOrNull()?.message ?: "পোস্ট লোড হয়নি।"
-                jobResult.isFailure || pageFeedResult.isFailure -> "কিছু পোস্ট দেখা যাচ্ছে; কয়েকটি বিভাগ লোড হয়নি।"
+                result.isFailure && jobResult.isFailure && pageFeedResult.isFailure ->
+                    "নিউজ ফিড আপডেট হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"
+                result.isFailure || jobResult.isFailure || pageFeedResult.isFailure ->
+                    "কিছু তথ্য আপডেট হয়নি; আগের লোড হওয়া পোস্টগুলো দেখানো হচ্ছে।"
                 else -> "সব বিভাগের সাম্প্রতিক পোস্ট সময় অনুযায়ী সাজানো হয়েছে।"
             }
             busy = false
