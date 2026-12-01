@@ -120,9 +120,14 @@ object MediaRepository {
         return if (signed.startsWith("http")) signed else BuildConfig.SUPABASE_URL.trimEnd('/') + if (signed.startsWith("/")) signed else "/$signed"
     }
 
-    suspend fun feed(token: String? = null, userId: String? = null, authorId: String? = null): Result<List<Post>> = withContext(Dispatchers.IO) {
+    suspend fun feed(token: String? = null, userId: String? = null, authorId: String? = null, authorIds: List<String>? = null): Result<List<Post>> = withContext(Dispatchers.IO) {
         runCatching {
-            val authorFilter = if (authorId.isNullOrBlank()) "" else "&user_id=eq.${URLEncoder.encode(authorId, "UTF-8")}"
+            val authorFilter = when {
+                !authorIds.isNullOrEmpty() -> "&user_id=in.(${authorIds.distinct().joinToString(",")})"
+                authorIds != null -> "&user_id=eq.00000000-0000-0000-0000-000000000000"
+                !authorId.isNullOrBlank() -> "&user_id=eq.${URLEncoder.encode(authorId, "UTF-8")}"
+                else -> ""
+            }
             val (status, body) = request("/rest/v1/media_posts?select=id,user_id,media_type,storage_path,media_urls,caption,visibility,created_at,author_name,author_avatar_url,like_count,comment_count&order=created_at.desc&limit=50$authorFilter", token)
             if (status !in 200..299) error("ভিডিও ফিড লোড হয়নি ($status): $body")
             val likedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) {
@@ -164,6 +169,26 @@ object MediaRepository {
             }
         }
     }
+
+    suspend fun followingFeed(token: String, userId: String): Result<List<Post>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                require(token.isNotBlank() && userId.isNotBlank()) { "অনুসরণ ফিড দেখতে লগইন করুন।" }
+                val uid = URLEncoder.encode(userId, "UTF-8")
+                val (status, body) = request(
+                    "/rest/v1/profile_follows?select=followed_id&follower_id=eq.$uid&order=created_at.desc&limit=500",
+                    token
+                )
+                if (status !in 200..299) error("অনুসরণ করা ব্যক্তিদের তালিকা লোড হয়নি ($status): $body")
+                val rows = JSONArray(body)
+                val followedIds = (0 until rows.length())
+                    .map { rows.getJSONObject(it).optString("followed_id") }
+                    .filter { it.isNotBlank() && it != userId }
+                    .distinct()
+                if (followedIds.isEmpty()) emptyList()
+                else feed(token, userId, authorIds = followedIds).getOrThrow()
+            }
+        }
 
     suspend fun updatePost(token: String, postId: String, caption: String, visibility: String): Result<Unit> =
         withContext(Dispatchers.IO) {
