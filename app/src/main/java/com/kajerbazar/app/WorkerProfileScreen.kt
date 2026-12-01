@@ -194,6 +194,30 @@ fun WorkerProfileScreen(
                     ProfileFollowCard(token = token, viewerId = viewerId, profileId = profileId, onLogin = onLogin)
 
                     if (isOwnProfile) {
+                        val profileChecks = listOf(
+                            "নাম" to profile.fullName.isNotBlank(),
+                            "প্রোফাইল ছবি" to profile.avatarUrl.isNotBlank(),
+                            "কাজের ধরন" to profile.workType.isNotBlank(),
+                            "দক্ষতা" to profile.skills.isNotBlank(),
+                            "জেলা" to profile.district.isNotBlank(),
+                            "অভিজ্ঞতা" to profile.experience.isNotBlank(),
+                            "কাজের নমুনা" to profile.portfolio.isNotBlank()
+                        )
+                        val completedProfileItems = profileChecks.count { it.second }
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f))) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("প্রোফাইল সম্পূর্ণ করুন", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                LinearProgressIndicator(progress = { completedProfileItems / profileChecks.size.toFloat() }, modifier = Modifier.fillMaxWidth())
+                                Text("${completedProfileItems}/${profileChecks.size} তথ্য পূরণ হয়েছে", style = MaterialTheme.typography.bodySmall)
+                                profileChecks.filterNot { it.second }.forEach { (label, _) ->
+                                    Text("• $label যোগ করুন", style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (completedProfileItems == profileChecks.size) Text("✓ আপনার প্রোফাইল সম্পূর্ণ!", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+
+                    if (isOwnProfile) {
                         Button(
                             onClick = onEdit,
                             modifier = Modifier.fillMaxWidth(),
