@@ -188,6 +188,31 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
                     fontWeight = FontWeight.SemiBold)
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (filteredThreads.isEmpty() && !loading) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(if (search.isBlank()) "💬" else "🔎", style = MaterialTheme.typography.headlineMedium)
+                        Text(
+                            if (search.isBlank()) "এখনো কোনো কথোপকথন নেই"
+                            else "“$search” নামে কোনো কথোপকথন পাওয়া যায়নি",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            if (search.isBlank()) "নিচের ব্যবহারকারীর তালিকা থেকে কাউকে বেছে নিয়ে মেসেজ শুরু করুন।"
+                            else "নাম, জেলা বা উপজেলার বানান বদলে আবার খুঁজুন।",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             filteredThreads.forEach { thread ->
                 Card(onClick = {
                     selectedPerson = thread.person
