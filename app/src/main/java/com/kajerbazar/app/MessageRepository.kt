@@ -91,8 +91,10 @@ object MessageRepository {
             val rows = JSONArray(body)
             (0 until rows.length()).map { i ->
                 val r = rows.getJSONObject(i)
+                // Inbox previews only need the stored body marker; resolve private image URLs
+                // when an individual conversation is opened, not on every inbox poll.
                 Message(r.getString("id"), r.getString("sender_id"), r.getString("receiver_id"),
-                    resolveMessageBody(token, r.optString("body")), r.optString("created_at"), r.optString("read_at").takeIf { it.isNotBlank() })
+                    r.optString("body"), r.optString("created_at"), r.optString("read_at").takeIf { it.isNotBlank() })
             }
         }
     }
