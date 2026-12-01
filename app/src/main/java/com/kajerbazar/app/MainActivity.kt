@@ -2012,7 +2012,80 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                 }
                             }
                         }
-                                                Divider()
+                                                if (profile != null) {
+                            Divider()
+                            Text(appText(appLanguage, "প্রোফাইলের গোপনীয়তা", "Profile privacy", "प्रोफ़ाइल गोपनीयता", "پروفائل کی رازداری", "خصوصية الملف الشخصي"), fontWeight = FontWeight.SemiBold)
+                            Text(
+                                appText(appLanguage,
+                                    "আপনার প্রোফাইল কে দেখতে পারবে তা বেছে নিন। পরিবর্তন সঙ্গে সঙ্গে সংরক্ষিত হবে।",
+                                    "Choose who can view your profile. Changes are saved immediately.",
+                                    "चुनें कि आपकी प्रोफ़ाइल कौन देख सकता है।",
+                                    "منتخب کریں کہ آپ کا پروفائل کون دیکھ سکتا ہے۔",
+                                    "اختر من يمكنه مشاهدة ملفك الشخصي."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (profile?.profileVisibility == "public") {
+                                    Button(
+                                        modifier = Modifier.weight(1f),
+                                        enabled = !settingsSaving,
+                                        onClick = {}
+                                    ) { Text(appText(appLanguage, "🌐 সবাই", "🌐 Public", "सार्वजनिक", "عوامی", "عام")) }
+                                } else {
+                                    OutlinedButton(
+                                        modifier = Modifier.weight(1f),
+                                        enabled = !settingsSaving,
+                                        onClick = {
+                                            val token = accessToken
+                                            val id = userId
+                                            if (token != null && id != null) scope.launch {
+                                                settingsSaving = true
+                                                val result = MarketplaceRepository.setMyProfileVisibility(token, "public")
+                                                if (result.isSuccess) {
+                                                    profile = MarketplaceRepository.getProfile(token, id).getOrNull() ?: profile
+                                                    jobMessage = appText(appLanguage, "আপনার প্রোফাইল এখন সবাই দেখতে পারবে।", "Your profile is now public.", "आपकी प्रोफ़ाइल सार्वजनिक है।", "آپ کا پروفائل عوامی ہے۔", "ملفك الشخصي متاح للجميع.")
+                                                } else jobMessage = result.exceptionOrNull()?.message ?: "গোপনীয়তা পরিবর্তন হয়নি।"
+                                                settingsSaving = false
+                                            }
+                                        }
+                                    ) { Text(appText(appLanguage, "🌐 সবাই", "🌐 Public", "सार्वजनिक", "عوامی", "عام")) }
+                                }
+                                if (profile?.profileVisibility == "private") {
+                                    Button(
+                                        modifier = Modifier.weight(1f),
+                                        enabled = !settingsSaving,
+                                        onClick = {}
+                                    ) { Text(appText(appLanguage, "🔒 অনলি মি", "🔒 Only me", "केवल मैं", "صرف میں", "أنا فقط")) }
+                                } else {
+                                    OutlinedButton(
+                                        modifier = Modifier.weight(1f),
+                                        enabled = !settingsSaving,
+                                        onClick = {
+                                            val token = accessToken
+                                            val id = userId
+                                            if (token != null && id != null) scope.launch {
+                                                settingsSaving = true
+                                                val result = MarketplaceRepository.setMyProfileVisibility(token, "private")
+                                                if (result.isSuccess) {
+                                                    profile = MarketplaceRepository.getProfile(token, id).getOrNull() ?: profile
+                                                    jobMessage = appText(appLanguage, "আপনার প্রোফাইল এখন শুধু আপনি দেখতে পারবেন।", "Your profile is now visible only to you.", "अब आपकी प्रोफ़ाइल केवल आप देख सकते हैं।", "اب آپ کا پروفائل صرف آپ دیکھ سکتے ہیں۔", "ملفك الشخصي مرئي لك فقط.")
+                                                } else jobMessage = result.exceptionOrNull()?.message ?: "গোপনীয়তা পরিবর্তন হয়নি।"
+                                                settingsSaving = false
+                                            }
+                                        }
+                                    ) { Text(appText(appLanguage, "🔒 অনলি মি", "🔒 Only me", "केवल मैं", "صرف میں", "أنا فقط")) }
+                                }
+                            }
+                            Text(
+                                if (profile?.profileVisibility == "private")
+                                    appText(appLanguage, "বর্তমানে: অনলি মি — অন্য কেউ আপনার প্রোফাইল খুলতে পারবে না।", "Current: Only me — other users cannot open your profile.", "केवल आप अपनी प्रोफ़ाइल देख सकते हैं।", "صرف آپ اپنا پروفائل دیکھ سکتے ہیں۔", "يمكنك وحدك رؤية ملفك.")
+                                else
+                                    appText(appLanguage, "বর্তমানে: সবাই — লগইন করা ব্যবহারকারীরা আপনার প্রোফাইল দেখতে পারবে।", "Current: Public — signed-in users can view your profile.", "लॉग इन उपयोगकर्ता आपकी प्रोफ़ाइल देख सकते हैं।", "لاگ اِن صارفین آپ کا پروفائل دیکھ سکتے ہیں۔", "يمكن للمستخدمين المسجلين مشاهدة ملفك."),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Divider()
                         Text(appText(appLanguage, "নোটিফিকেশন", "Notifications", "सूचनाएं", "اطلاعات", "الإشعارات"), fontWeight = FontWeight.SemiBold)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
