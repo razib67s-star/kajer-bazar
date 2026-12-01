@@ -461,6 +461,7 @@ private fun MediaPostCard(
     var comments by remember(post.id) { mutableStateOf<List<MediaRepository.Comment>>(emptyList()) }
     var commentText by remember(post.id) { mutableStateOf("") }
     var commentLoading by remember(post.id) { mutableStateOf(false) }
+    var commentMessage by remember(post.id) { mutableStateOf("") }
     var showReport by remember(post.id) { mutableStateOf(false) }
     var reportReason by remember(post.id) { mutableStateOf("") }
     var reportSending by remember(post.id) { mutableStateOf(false) }
@@ -570,11 +571,23 @@ private fun MediaPostCard(
                     }
                 }) { Text(if (liked) "♥ লাইক দিয়েছেন" else "♡ লাইক") }
                 TextButton(onClick = {
-                    showComments = !showComments
-                    if (showComments) scope.launch {
-                        commentLoading = true
-                        comments = MediaRepository.getComments(post.id).getOrNull().orEmpty()
-                        commentLoading = false
+                    val auth = token
+                    val uid = userId
+                    if (auth.isNullOrBlank() || uid.isNullOrBlank()) {
+                        onLogin()
+                    } else {
+                        val opening = !showComments
+                        showComments = opening
+                        if (opening) scope.launch {
+                            commentLoading = true
+                            commentMessage = ""
+                            val result = MediaRepository.getComments(auth, post.id)
+                            comments = result.getOrElse {
+                                commentMessage = it.message ?: "মন্তব্য লোড হয়নি।"
+                                emptyList()
+                            }
+                            commentLoading = false
+                        }
                     }
                 }) { Text("💬 কমেন্ট") }
                 TextButton(onClick = {
@@ -607,6 +620,7 @@ private fun MediaPostCard(
             if (showComments) {
                 HorizontalDivider()
                 if (commentLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (commentMessage.isNotBlank()) Text(commentMessage, color = MaterialTheme.colorScheme.error)
                 comments.forEach { comment ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (comment.authorAvatarUrl.isNotBlank()) AsyncImage(comment.authorAvatarUrl, null,
@@ -631,7 +645,11 @@ private fun MediaPostCard(
                                 val result = MediaRepository.addComment(auth, post.id, uid, commentText)
                                 if (result.isSuccess) {
                                     commentText = ""
-                                    comments = MediaRepository.getComments(post.id).getOrNull().orEmpty()
+                                    val refreshedComments = MediaRepository.getComments(auth, post.id)
+                                    comments = refreshedComments.getOrElse {
+                                        commentMessage = it.message ?: "মন্তব্য লোড হয়নি।"
+                                        emptyList()
+                                    }
                                     onChanged()
                                 }
                                 commentLoading = false
