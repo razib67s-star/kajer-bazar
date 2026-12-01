@@ -30,6 +30,7 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
     var messages by remember { mutableStateOf<List<MessageRepository.Message>>(emptyList()) }
     var selectedPerson by remember { mutableStateOf<MessageRepository.Person?>(null) }
     var search by remember { mutableStateOf("") }
+    var showUnreadOnly by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -176,11 +177,24 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
             OutlinedTextField(search, { search = it.take(80) }, Modifier.fillMaxWidth(),
                 singleLine = true, label = { Text("নাম, জেলা বা উপজেলা দিয়ে খুঁজুন") })
             Text("সাম্প্রতিক কথোপকথন", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !showUnreadOnly,
+                    onClick = { showUnreadOnly = false },
+                    label = { Text("সব") }
+                )
+                FilterChip(
+                    selected = showUnreadOnly,
+                    onClick = { showUnreadOnly = true },
+                    label = { Text("অপঠিত") }
+                )
+            }
             val threads = MessageRepository.buildThreads(messages, people, userId)
             val filteredThreads = threads.filter { thread ->
-                search.isBlank() || listOf(thread.person.name, thread.person.district, thread.person.upazila,
-                    thread.lastMessage.body.removePrefix(MessageRepository.IMAGE_MESSAGE_PREFIX))
-                    .any { it.contains(search.trim(), ignoreCase = true) }
+                (!showUnreadOnly || thread.unreadCount > 0) &&
+                    (search.isBlank() || listOf(thread.person.name, thread.person.district, thread.person.upazila,
+                        thread.lastMessage.body.removePrefix(MessageRepository.IMAGE_MESSAGE_PREFIX))
+                        .any { it.contains(search.trim(), ignoreCase = true) })
             }
             val totalUnread = threads.sumOf { it.unreadCount }
             if (totalUnread > 0) {
