@@ -257,9 +257,10 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                             } else MediaRepository.publishText(auth, uid, caption, postVisibility)
                             busy = false
                             if (result.isSuccess) {
+                                val hadImages = selectedImageUris.isNotEmpty()
                                 caption = ""
                                 selectedImageUris = emptyList()
-                                status = if (selectedImageUris.isNotEmpty()) "ছবি ও ক্যাপশন পোস্ট হয়েছে।" else "আপনার পোস্ট প্রকাশ হয়েছে।"
+                                status = if (hadImages) "ছবি ও ক্যাপশন পোস্ট হয়েছে।" else "আপনার পোস্ট প্রকাশ হয়েছে।"
                                 refresh()
                             } else status = result.exceptionOrNull()?.message ?: "পোস্ট প্রকাশ হয়নি।"
                         }
