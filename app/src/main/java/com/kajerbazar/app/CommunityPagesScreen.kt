@@ -25,6 +25,19 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
     var pageCategory by remember { mutableStateOf("") }
     var pageDescription by remember { mutableStateOf("") }
     var postText by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+    var pageFilter by remember { mutableStateOf("সব") }
+    val visiblePages = pages.filter { page ->
+        val matchesQuery = searchQuery.isBlank() || page.name.contains(searchQuery.trim(), ignoreCase = true) ||
+            page.category.contains(searchQuery.trim(), ignoreCase = true) ||
+            page.description.contains(searchQuery.trim(), ignoreCase = true)
+        val matchesFilter = when (pageFilter) {
+            "আমার পেজ" -> page.ownerId == userId
+            "অনুসরণ করছি" -> page.followedByMe
+            else -> true
+        }
+        matchesQuery && matchesFilter
+    }
 
     fun loadPages() {
         scope.launch {
@@ -112,8 +125,30 @@ fun CommunityPagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
             }
         }
 
-        if (pages.isEmpty()) Text("আপনার বা অন্যদের পেজ এখানে দেখা যাবে।", style = MaterialTheme.typography.bodyMedium)
-        pages.forEach { page ->
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it.take(80) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("পেজ খুঁজুন") },
+            placeholder = { Text("পেজের নাম বা বিভাগ লিখুন") }
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("সব", "আমার পেজ", "অনুসরণ করছি").forEach { filter ->
+                FilterChip(
+                    selected = pageFilter == filter,
+                    onClick = { pageFilter = filter },
+                    label = { Text(filter) }
+                )
+            }
+        }
+        if (visiblePages.isEmpty()) {
+            Text(
+                if (pages.isEmpty()) "আপনার বা অন্যদের পেজ এখানে দেখা যাবে।" else "এই অনুসন্ধানে কোনো পেজ পাওয়া যায়নি।",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        visiblePages.forEach { page ->
             Card(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (page.coverUrl.isNotBlank()) {
