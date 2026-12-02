@@ -573,6 +573,7 @@ private fun MediaPostCard(
     var editVisibilityMenuExpanded by remember(post.id) { mutableStateOf(false) }
     var postActionBusy by remember(post.id) { mutableStateOf(false) }
     var postActionMessage by remember(post.id) { mutableStateOf("") }
+    var imageLoadFailed by remember(post.id, post.url) { mutableStateOf(false) }
 
     Card(Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -625,12 +626,21 @@ private fun MediaPostCard(
             if (userId == post.userId) Text("🔒 ${postVisibilityLabel(post.visibility)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             if (post.caption.isNotBlank()) Text(post.caption, translate = false, style = MaterialTheme.typography.bodyLarge)
             if (post.mediaType == "video") {
-                MediaVideoPlayer(post.url)
+                if (post.url.isBlank()) {
+                    Text("ভিডিওর লিংক পাওয়া যায়নি। ফিড রিফ্রেশ করে আবার চেষ্টা করুন।",
+                        color = MaterialTheme.colorScheme.error)
+                } else MediaVideoPlayer(post.url)
             } else if (post.mediaType == "image") {
-                if (post.mediaUrls.size <= 1) {
+                if (post.mediaUrls.isEmpty()) {
+                    Text("ছবির লিংক লোড হয়নি। ফিড রিফ্রেশ করে আবার চেষ্টা করুন।",
+                        color = MaterialTheme.colorScheme.error)
+                } else if (post.mediaUrls.size <= 1) {
                     AsyncImage(model = post.url, contentDescription = "কমিউনিটি পোস্টের ছবি",
                         modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp),
-                        contentScale = ContentScale.Crop)
+                        contentScale = ContentScale.Crop,
+                        onError = { imageLoadFailed = true })
+                    if (imageLoadFailed) Text("ছবিটি দেখানো যাচ্ছে না। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
+                        color = MaterialTheme.colorScheme.error)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         post.mediaUrls.chunked(2).forEach { imageRow ->
@@ -638,7 +648,8 @@ private fun MediaPostCard(
                                 imageRow.forEach { imageUrl ->
                                     AsyncImage(model = imageUrl, contentDescription = "অ্যালবামের ছবি",
                                         modifier = Modifier.weight(1f).height(180.dp).clip(MaterialTheme.shapes.medium),
-                                        contentScale = ContentScale.Crop)
+                                        contentScale = ContentScale.Crop,
+                                        onError = { imageLoadFailed = true })
                                 }
                                 if (imageRow.size == 1) Spacer(Modifier.weight(1f))
                             }
