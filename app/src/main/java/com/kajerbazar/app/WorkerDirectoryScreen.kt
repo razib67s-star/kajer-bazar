@@ -29,14 +29,24 @@ fun WorkerDirectoryScreen(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(token, userId, isEmployer) {
-        if (token != null && userId != null && isEmployer) {
+        if (token != null && userId != null) {
             loading = true
             val directory = MarketplaceRepository.getWorkerDirectory(token)
             workers = directory.getOrNull().orEmpty()
-            val saved = MarketplaceRepository.getSavedWorkerIds(token)
-            savedIds = saved.getOrNull().orEmpty()
-            message = directory.exceptionOrNull()?.message ?: saved.exceptionOrNull()?.message.orEmpty()
+            if (isEmployer) {
+                val saved = MarketplaceRepository.getSavedWorkerIds(token)
+                savedIds = saved.getOrNull().orEmpty()
+                message = directory.exceptionOrNull()?.message ?: saved.exceptionOrNull()?.message.orEmpty()
+            } else {
+                savedIds = emptySet()
+                showSavedOnly = false
+                message = directory.exceptionOrNull()?.message.orEmpty()
+            }
             loading = false
+        } else {
+            workers = emptyList()
+            savedIds = emptySet()
+            showSavedOnly = false
         }
     }
 
