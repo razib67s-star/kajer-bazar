@@ -1,8 +1,6 @@
 package com.kajerbazar.app
 
 import android.net.Uri
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -18,7 +16,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -279,12 +276,8 @@ fun StoriesSection(token: String?, userId: String?, onLogin: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (story.mediaType == "video") {
-                        AndroidView(factory = { ctx ->
-                            VideoView(ctx).apply {
-                                setMediaController(MediaController(ctx))
-                                setVideoURI(Uri.parse(story.url))
-                            }
-                        }, modifier = Modifier.fillMaxWidth().height(420.dp))
+                        // Share the exclusive Media3 player with feed and profile videos.
+                        MediaVideoPlayer(story.url)
                     } else {
                         AsyncImage(model = story.url, contentDescription = "স্টোরি",
                             modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
