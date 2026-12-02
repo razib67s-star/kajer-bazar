@@ -33,8 +33,11 @@ private object ActiveMediaVideoPlayer {
 
     @Synchronized
     fun requestPlayback(player: ExoPlayer) {
+        // Pause every other player that has been asked to play, including
+        // players still buffering. Checking only isPlaying can let two
+        // buffering videos start together a moment later.
         players.toList().forEach { other ->
-            if (other !== player && other.isPlaying) other.pause()
+            if (other !== player && other.playWhenReady) other.pause()
         }
     }
 
