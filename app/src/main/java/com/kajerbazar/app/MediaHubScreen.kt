@@ -132,6 +132,9 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         if (uris.isNotEmpty()) {
             if (uris.size > 10) status = "এক পোস্টে সর্বোচ্চ ১০টি ভিডিও নির্বাচন করুন।"
             else {
+                // A post uses one media type at a time. Clear any previously selected images
+                // so the publish action cannot silently upload images and discard these videos.
+                selectedImageUris = emptyList()
                 selectedVideoUris = uris
                 status = "${uris.size}টি ভিডিও যোগ করা হয়েছে। এখন ক্যাপশন লিখে পোস্ট করুন।"
             }
@@ -141,6 +144,9 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         if (uris.isNotEmpty()) {
             if (uris.size > 10) status = "এক পোস্টে সর্বোচ্চ ১০টি ছবি নির্বাচন করুন।"
             else {
+                // A post uses one media type at a time. Clear any previously selected videos
+                // so the publish action cannot silently upload videos and discard these images.
+                selectedVideoUris = emptyList()
                 selectedImageUris = uris
                 status = "${uris.size}টি ছবি পোস্টের জন্য প্রস্তুত। ক্যাপশন লিখে পোস্ট করুন।"
             }
