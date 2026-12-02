@@ -291,6 +291,11 @@ fun WorkerProfileScreen(
                 profileId = profileId,
                 onLogin = onLogin
             )
+            "যাচাইকরণ" -> WorkerVerificationSection(
+                token = token,
+                workerId = if (isOwnProfile) profileId else null,
+                onLogin = onLogin
+            )
             "কাজের নমুনা" -> Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("কাজের নমুনা ও পোর্টফোলিও", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
