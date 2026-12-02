@@ -18,6 +18,27 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 
+/**
+ * Keeps playback exclusive across every feed/profile video card.
+ * A video starts only after the user presses Play in the player controls.
+ */
+private object ActiveMediaVideoPlayer {
+    @Volatile private var activePlayer: ExoPlayer? = null
+
+    @Synchronized
+    fun onStarted(player: ExoPlayer) {
+        if (activePlayer !== player) {
+            activePlayer?.pause()
+            activePlayer = player
+        }
+    }
+
+    @Synchronized
+    fun onReleased(player: ExoPlayer) {
+        if (activePlayer === player) activePlayer = null
+    }
+}
+
 @Composable
 fun MediaVideoPlayer(videoUrl: String) {
     val context = LocalContext.current
@@ -37,18 +58,29 @@ fun MediaVideoPlayer(videoUrl: String) {
                 override fun onPlayerError(error: PlaybackException) {
                     playbackError = true
                 }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) ActiveMediaVideoPlayer.onStarted(this@apply)
+                }
             })
             prepare()
-            playWhenReady = true
+            // Manual playback: do not start merely because a card entered the feed.
+            playWhenReady = false
         }
     }
     DisposableEffect(player) {
-        onDispose { player.release() }
+        onDispose {
+            ActiveMediaVideoPlayer.onReleased(player)
+            player.release()
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AndroidView(
-            factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
+            factory = { ctx -> PlayerView(ctx).apply {
+                this.player = player
+                useController = true
+            } },
             update = { it.player = player },
             modifier = Modifier.fillMaxWidth().height(240.dp)
         )
