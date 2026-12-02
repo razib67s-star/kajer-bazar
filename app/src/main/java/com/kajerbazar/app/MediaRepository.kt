@@ -12,7 +12,7 @@ import java.util.UUID
 object MediaRepository {
     data class Post(val id: String, val userId: String, val mediaType: String, val url: String,
         val mediaUrls: List<String>, val caption: String, val createdAt: String, val authorName: String, val authorAvatarUrl: String,
-        val likeCount: Long, val commentCount: Long, val likedByMe: Boolean, val visibility: String, val savedByMe: Boolean = false)
+        val likeCount: Long, val commentCount: Long, val likedByMe: Boolean, val visibility: String, val savedByMe: Boolean = false, val mediaLoadError: String? = null)
     data class Comment(val id: String, val postId: String, val userId: String, val body: String,
         val createdAt: String, val authorName: String, val authorAvatarUrl: String)
 
@@ -156,8 +156,12 @@ object MediaRepository {
                 val auth = token ?: error("পোস্ট দেখতে লগইন করুন।")
                 // A single missing/blocked storage object must not hide every other feed post.
                 // Keep the post text and metadata visible even if one media URL cannot be signed.
+                var mediaLoadError: String? = null
                 val mediaUrls = paths.mapNotNull { path ->
-                    runCatching { signedMediaUrl(auth, path) }.getOrNull()
+                    runCatching { signedMediaUrl(auth, path) }.getOrElse { error ->
+                        if (mediaLoadError == null) mediaLoadError = error.message
+                        null
+                    }
                 }
                 val mediaUrl = mediaUrls.firstOrNull().orEmpty()
                 Post(row.getString("id"), row.getString("user_id"), row.getString("media_type"),
@@ -165,7 +169,7 @@ object MediaRepository {
                     row.optString("caption"), row.optString("created_at"), row.optString("author_name", "ব্যবহারকারী"),
                     row.optString("author_avatar_url"), row.optLong("like_count"), row.optLong("comment_count"),
                     row.getString("id") in likedIds, row.optString("visibility", "public"),
-                    row.getString("id") in savedIds)
+                    row.getString("id") in savedIds, mediaLoadError)
             }
         }
     }

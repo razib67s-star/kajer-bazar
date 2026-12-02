@@ -57,6 +57,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     var selectedFilter by remember { mutableStateOf("সব") }
     var feedSearch by remember { mutableStateOf("") }
     var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var selectedVideoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
 
     fun refresh() {
         scope.launch {
@@ -128,21 +129,12 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         if (saved && uri != null) scope.launch { publish(uri, mimeOverride = "video/mp4") }
     }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isNotEmpty()) scope.launch {
-            if (uris.size > 10) { status = "একবারে সর্বোচ্চ ১০টি ভিডিও নির্বাচন করুন।"; return@launch }
-            val postCaption = caption
-            var success = 0
-            busy = true
-            uris.forEach { uri ->
-                val mime = context.contentResolver.getType(uri).orEmpty()
-                val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
-                if (bytes != null) {
-                    val result = MediaRepository.upload(token.orEmpty(), userId.orEmpty(), bytes, mime, postCaption, postVisibility)
-                    if (result.isSuccess) success++ else status = result.exceptionOrNull()?.message ?: "ভিডিও আপলোড ব্যর্থ।"
-                }
+        if (uris.isNotEmpty()) {
+            if (uris.size > 10) status = "এক পোস্টে সর্বোচ্চ ১০টি ভিডিও নির্বাচন করুন।"
+            else {
+                selectedVideoUris = uris
+                status = "${uris.size}টি ভিডিও যোগ করা হয়েছে। এখন ক্যাপশন লিখে পোস্ট করুন।"
             }
-            busy = false
-            if (success > 0) { caption = ""; status = "${success}টি ভিডিও পোস্ট হয়েছে।"; refresh() }
         }
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
@@ -220,6 +212,9 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         modifier = Modifier.weight(1f), placeholder = { Text("কী ভাবছেন?") },
                         minLines = 1, maxLines = 4)
                 }
+                if (selectedVideoUris.isNotEmpty()) {
+                    Text("${selectedVideoUris.size}টি ভিডিও যোগ করা হয়েছে। পোস্ট বাটনে চাপলে ক্যাপশনসহ প্রকাশ হবে।", style = MaterialTheme.typography.labelLarge)
+                }
                 if (selectedImageUris.isNotEmpty()) {
                     Text("${selectedImageUris.size}টি ছবি যোগ করা হয়েছে", style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,6 +246,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         val uid = userId
                         if (auth == null || uid == null) onLogin() else scope.launch {
                             busy = true
+                            var postSuccessMessage = ""
                             val result = if (selectedImageUris.isNotEmpty()) {
                                 status = "ছবিগুলো আপলোড হচ্ছে…"
                                 val selected = mutableListOf<Pair<ByteArray, String>>()
@@ -270,17 +266,47 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                 }
                                 if (errorText != null) Result.failure(IllegalArgumentException(errorText))
                                 else MediaRepository.uploadImages(auth, uid, selected, caption, postVisibility)
+                            } else if (selectedVideoUris.isNotEmpty()) {
+                                status = "ভিডিও ও ক্যাপশন আপলোড হচ্ছে…"
+                                var uploaded = 0
+                                var failure: Throwable? = null
+                                for (uri in selectedVideoUris) {
+                                    val mime = context.contentResolver.getType(uri).orEmpty()
+                                    val bytes = withContext(Dispatchers.IO) {
+                                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                    }
+                                    if (!mime.startsWith("video/") || bytes == null) {
+                                        failure = IllegalArgumentException("নির্বাচিত ভিডিও পড়া যায়নি। আবার নির্বাচন করুন।")
+                                        break
+                                    }
+                                    val videoResult = MediaRepository.upload(auth, uid, bytes, mime, caption, postVisibility)
+                                    if (videoResult.isSuccess) uploaded++ else {
+                                        failure = videoResult.exceptionOrNull()
+                                        break
+                                    }
+                                }
+                                if (uploaded > 0) {
+                                    postSuccessMessage = if (failure == null) "${uploaded}টি ভিডিও ক্যাপশনসহ পোস্ট হয়েছে।" else "${uploaded}টি ভিডিও পোস্ট হয়েছে; পরের ভিডিওটি আপলোড হয়নি।"
+                                    Result.success(Unit)
+                                } else Result.failure(failure ?: IllegalStateException("ভিডিও পোস্ট করা যায়নি।"))
                             } else MediaRepository.publishText(auth, uid, caption, postVisibility)
                             busy = false
                             if (result.isSuccess) {
                                 val hadImages = selectedImageUris.isNotEmpty()
+                                val hadVideos = selectedVideoUris.isNotEmpty()
                                 caption = ""
                                 selectedImageUris = emptyList()
-                                status = if (hadImages) "ছবি ও ক্যাপশন পোস্ট হয়েছে।" else "আপনার পোস্ট প্রকাশ হয়েছে।"
+                                selectedVideoUris = emptyList()
+                                status = when {
+                                    postSuccessMessage.isNotBlank() -> postSuccessMessage
+                                    hadImages -> "ছবি ও ক্যাপশন পোস্ট হয়েছে।"
+                                    hadVideos -> "ভিডিও ও ক্যাপশন পোস্ট হয়েছে।"
+                                    else -> "আপনার পোস্ট প্রকাশ হয়েছে।"
+                                }
                                 refresh()
                             } else status = result.exceptionOrNull()?.message ?: "পোস্ট প্রকাশ হয়নি।"
                         }
-                    }, enabled = !busy && (caption.isNotBlank() || selectedImageUris.isNotEmpty()), modifier = Modifier.weight(1f)) {
+                    }, enabled = !busy && (caption.isNotBlank() || selectedImageUris.isNotEmpty() || selectedVideoUris.isNotEmpty()), modifier = Modifier.weight(1f)) {
                         Text(if (busy) "অপেক্ষা" else "পোস্ট")
                     }
                 }
@@ -547,6 +573,7 @@ private fun MediaPostCard(
     var editVisibilityMenuExpanded by remember(post.id) { mutableStateOf(false) }
     var postActionBusy by remember(post.id) { mutableStateOf(false) }
     var postActionMessage by remember(post.id) { mutableStateOf("") }
+    var imageLoadFailed by remember(post.id, post.url) { mutableStateOf(false) }
 
     Card(Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -599,14 +626,21 @@ private fun MediaPostCard(
             if (userId == post.userId) Text("🔒 ${postVisibilityLabel(post.visibility)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             if (post.caption.isNotBlank()) Text(post.caption, translate = false, style = MaterialTheme.typography.bodyLarge)
             if (post.mediaType == "video") {
-                AndroidView(factory = { ctx ->
-                    VideoView(ctx).apply { setMediaController(MediaController(ctx)); setVideoURI(Uri.parse(post.url)); setOnPreparedListener { player -> player.start() } }
-                }, modifier = Modifier.fillMaxWidth().height(230.dp))
+                if (post.url.isBlank()) {
+                    Text("ভিডিওর লিংক পাওয়া যায়নি। ফিড রিফ্রেশ করে আবার চেষ্টা করুন।",
+                        color = MaterialTheme.colorScheme.error)
+                } else MediaVideoPlayer(post.url)
             } else if (post.mediaType == "image") {
-                if (post.mediaUrls.size <= 1) {
+                if (post.mediaUrls.isEmpty()) {
+                    Text("ছবির লিংক লোড হয়নি। ফিড রিফ্রেশ করে আবার চেষ্টা করুন।",
+                        color = MaterialTheme.colorScheme.error)
+                } else if (post.mediaUrls.size <= 1) {
                     AsyncImage(model = post.url, contentDescription = "কমিউনিটি পোস্টের ছবি",
                         modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp),
-                        contentScale = ContentScale.Crop)
+                        contentScale = ContentScale.Crop,
+                        onError = { imageLoadFailed = true })
+                    if (imageLoadFailed) Text("ছবিটি দেখানো যাচ্ছে না। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
+                        color = MaterialTheme.colorScheme.error)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         post.mediaUrls.chunked(2).forEach { imageRow ->
@@ -614,7 +648,8 @@ private fun MediaPostCard(
                                 imageRow.forEach { imageUrl ->
                                     AsyncImage(model = imageUrl, contentDescription = "অ্যালবামের ছবি",
                                         modifier = Modifier.weight(1f).height(180.dp).clip(MaterialTheme.shapes.medium),
-                                        contentScale = ContentScale.Crop)
+                                        contentScale = ContentScale.Crop,
+                                        onError = { imageLoadFailed = true })
                                 }
                                 if (imageRow.size == 1) Spacer(Modifier.weight(1f))
                             }
