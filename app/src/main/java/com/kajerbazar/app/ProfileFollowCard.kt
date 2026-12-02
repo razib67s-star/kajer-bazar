@@ -38,32 +38,50 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Column {
-                    Text(followers.toString(), style = MaterialTheme.typography.titleLarge)
-                    TextButton(contentPadding = PaddingValues(0.dp), onClick = {
-                        val auth = token
-                        if (auth == null) onLogin() else scope.launch {
-                            peopleTitle = "ফলোয়ার তালিকা"
-                            peopleLoading = true
-                            peopleDialog = true
-                            people = SocialFollowRepository.people(auth, profileId, true).getOrNull().orEmpty()
-                            peopleLoading = false
-                        }
-                    }) { Text("ফলোয়ার দেখুন") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 8.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                    ) {
+                        Text(followers.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        TextButton(contentPadding = PaddingValues(0.dp), onClick = {
+                            val auth = token
+                            if (auth == null) onLogin() else scope.launch {
+                                peopleTitle = "ফলোয়ার তালিকা"
+                                peopleLoading = true
+                                peopleDialog = true
+                                people = SocialFollowRepository.people(auth, profileId, true).getOrNull().orEmpty()
+                                peopleLoading = false
+                            }
+                        }) { Text("ফলোয়ার") }
+                    }
                 }
-                Column {
-                    Text(following.toString(), style = MaterialTheme.typography.titleLarge)
-                    TextButton(contentPadding = PaddingValues(0.dp), onClick = {
-                        val auth = token
-                        if (auth == null) onLogin() else scope.launch {
-                            peopleTitle = "যাদের ফলো করছেন"
-                            peopleLoading = true
-                            peopleDialog = true
-                            people = SocialFollowRepository.people(auth, profileId, false).getOrNull().orEmpty()
-                            peopleLoading = false
-                        }
-                    }) { Text("ফলো করছেন") }
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 8.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                    ) {
+                        Text(following.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        TextButton(contentPadding = PaddingValues(0.dp), onClick = {
+                            val auth = token
+                            if (auth == null) onLogin() else scope.launch {
+                                peopleTitle = "যাদের ফলো করছেন"
+                                peopleLoading = true
+                                peopleDialog = true
+                                people = SocialFollowRepository.people(auth, profileId, false).getOrNull().orEmpty()
+                                peopleLoading = false
+                            }
+                        }) { Text("ফলো করছেন") }
+                    }
                 }
             }
             if (!self) {
