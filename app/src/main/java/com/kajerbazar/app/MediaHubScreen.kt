@@ -575,7 +575,12 @@ private fun MediaPostCard(
     var postActionMessage by remember(post.id) { mutableStateOf("") }
     var imageLoadFailed by remember(post.id, post.url) { mutableStateOf(false) }
 
-    Card(Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (post.authorAvatarUrl.isNotBlank()) {
@@ -636,8 +641,8 @@ private fun MediaPostCard(
                         color = MaterialTheme.colorScheme.error)
                 } else if (post.mediaUrls.size <= 1) {
                     AsyncImage(model = post.url, contentDescription = "কমিউনিটি পোস্টের ছবি",
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp),
-                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 560.dp),
+                        contentScale = ContentScale.Fit,
                         onError = { imageLoadFailed = true })
                     if (imageLoadFailed) Text("ছবিটি দেখানো যাচ্ছে না। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
                         color = MaterialTheme.colorScheme.error)
