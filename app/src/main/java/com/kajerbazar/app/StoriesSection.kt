@@ -68,7 +68,13 @@ object StoriesRepository {
         if (code !in 200..299) error("স্টোরির মিডিয়া লোড হয়নি ($code): $body")
         val signed = JSONObject(body).optString("signedURL").ifBlank { JSONObject(body).optString("signedUrl") }
         if (signed.isBlank()) error("স্টোরির নিরাপদ লিংক পাওয়া যায়নি।")
-        return if (signed.startsWith("http")) signed else BuildConfig.SUPABASE_URL.trimEnd('/') + if (signed.startsWith("/")) signed else "/$signed"
+        val storageBase = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1"
+        return when {
+            signed.startsWith("http://") || signed.startsWith("https://") -> signed
+            signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
+            signed.startsWith("/") -> storageBase + signed
+            else -> "$storageBase/$signed"
+        }
     }
 
     suspend fun feed(token: String): Result<List<Story>> = withContext(Dispatchers.IO) {
