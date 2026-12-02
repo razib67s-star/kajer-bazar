@@ -212,22 +212,61 @@ fun StoriesSection(token: String?, userId: String?, onLogin: () -> Unit) {
             if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Facebook-style story tiles: show the actual image preview, not only the author's avatar.
                 stories.forEach { story ->
-                    Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary,
-                            border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary)) {
-                            AsyncImage(model = if (story.avatarUrl.isNotBlank()) story.avatarUrl else story.url,
-                                contentDescription = story.authorName,
-                                modifier = Modifier.padding(3.dp).size(58.dp).clip(CircleShape),
-                                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                        }
-                        TextButton(onClick = { selected = story }, contentPadding = PaddingValues(0.dp)) {
-                            Text(story.authorName, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                    Card(
+                        modifier = Modifier.width(104.dp).height(158.dp),
+                        onClick = { selected = story },
+                        shape = MaterialTheme.shapes.large,
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            if (story.mediaType == "image") {
+                                AsyncImage(model = story.url, contentDescription = "স্টোরি প্রিভিউ",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            } else {
+                                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.primaryContainer) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        if (story.avatarUrl.isNotBlank()) {
+                                            AsyncImage(model = story.avatarUrl, contentDescription = null,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                        }
+                                        Text("▶", style = MaterialTheme.typography.headlineLarge,
+                                            color = Color.White)
+                                    }
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+                                color = Color(0x99000000), shape = MaterialTheme.shapes.small
+                            ) {
+                                Text(story.authorName, modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+                                    maxLines = 2, color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            }
+                            Surface(
+                                modifier = Modifier.align(Alignment.TopStart).padding(7.dp).size(32.dp),
+                                shape = CircleShape, color = Color.White,
+                                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                            ) {
+                                AsyncImage(model = story.avatarUrl.ifBlank { story.url }, contentDescription = null,
+                                    modifier = Modifier.padding(2.dp).clip(CircleShape),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            }
                         }
                     }
                 }
-                if (stories.isEmpty() && !busy) Text("এখনো কোনো স্টোরি নেই", style = MaterialTheme.typography.bodySmall)
+                if (stories.isEmpty() && !busy) {
+                    Card(modifier = Modifier.width(104.dp).height(158.dp), shape = MaterialTheme.shapes.large) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("এখনো কোনো স্টোরি নেই", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
             }
         }
     }
