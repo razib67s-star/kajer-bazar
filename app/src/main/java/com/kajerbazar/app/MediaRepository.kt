@@ -117,7 +117,13 @@ object MediaRepository {
         val json = JSONObject(body)
         val signed = json.optString("signedURL").ifBlank { json.optString("signedUrl") }
         if (signed.isBlank()) error("মিডিয়ার নিরাপদ লিংক পাওয়া যায়নি।")
-        return if (signed.startsWith("http")) signed else BuildConfig.SUPABASE_URL.trimEnd('/') + if (signed.startsWith("/")) signed else "/$signed"
+        val storageBase = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1"
+        return when {
+            signed.startsWith("http://") || signed.startsWith("https://") -> signed
+            signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
+            signed.startsWith("/") -> storageBase + signed
+            else -> "$storageBase/$signed"
+        }
     }
 
     suspend fun feed(token: String? = null, userId: String? = null, authorId: String? = null, authorIds: List<String>? = null): Result<List<Post>> = withContext(Dispatchers.IO) {
