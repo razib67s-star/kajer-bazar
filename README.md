@@ -65,3 +65,14 @@ GitHub Actions-এর **Build Kajer Bazar APK** workflow debug APK তৈরি 
 - Messenger inbox-এ All/Unread filter, empty state এবং private image URL refresh/polling-এর নির্ভরযোগ্যতা উন্নত করার কোড যুক্ত হয়েছে; দুই অ্যাকাউন্টে বাস্তব মেসেজ আদান-প্রদান পরীক্ষা বাকি।
 - Supabase `media_stories.user_id` foreign key-এর জন্য `media_stories_user_id_idx` index যোগ করা হয়েছে। Database migration সফলভাবে প্রয়োগ ও index উপস্থিতি SQL দিয়ে যাচাই করা হয়েছে। একই SQL `supabase/migrations/20261201175000_index_media_stories_user_id.sql`-এ সংরক্ষিত।
 - এই পর্যালোচনায় নতুন Android CI run-এর ফল পাওয়া যায়নি; তাই নতুন APK build/emulator test সফল বলা হচ্ছে না।
+
+
+## সাম্প্রতিক পর্যালোচনা — ২ ডিসেম্বর ২০২৬
+- সর্বশেষ GitHub commit-এ নিউজ ফিড/প্রোফাইল ভিডিওর একাধিক player একসাথে চলা ঠেকাতে single-active-player নিয়ন্ত্রণ এবং feed autoplay আচরণ সংশোধনের পরিবর্তন আছে: `b0550fe63bc8615d3f67590f490f4ce264a87e17`। কোড পরিবর্তন GitHub-এ আছে; এই পর্যালোচনায় নতুন CI run বা Samsung ডিভাইসে ফলাফল যাচাই করা হয়নি।
+- একই দিনের media playback ও caption-সহ video publishing উন্নয়ন Media3 playback এবং staged upload ব্যবহার করেছে; signed Supabase media URL resolution-ও সংশোধিত হয়েছে। এগুলো বাস্তব ডিভাইসে ছবি/ভিডিও আপলোড, visibility এবং playback দিয়ে পুনরায় পরীক্ষা করতে হবে।
+- Admin review RPC-গুলোতে null decision প্রত্যাখ্যান এবং content report update validation-এর সাম্প্রতিক পরিবর্তন আছে। এগুলো নিরাপত্তা/ইনপুট যাচাইয়ের উন্নয়ন; admin account দিয়ে end-to-end পরীক্ষা এখনো প্রয়োজন।
+- Supabase project সক্রিয়। Public schema-র ৩০টি টেবিলের সবগুলোর RLS enabled হিসেবে দেখা গেছে। তালিকাভুক্ত টেবিলের row count-এ jobs ০, applications ০, media_posts ১১, notifications ২০, device_push_tokens ৯ এবং media_stories ২। Row count একা feature correctness প্রমাণ করে না।
+- Security Advisor: ২৯টি authenticated SECURITY DEFINER function warning এবং public schema-তে pg_net extension warning। Leaked Password Protection warning এই snapshot-এ নেই। Function-গুলোর authorization যাচাই ছাড়া execute privilege পরিবর্তন করা হয়নি।
+- Performance Advisor: ৪টি multiple permissive RLS policy warning এবং ১৩টি unused-index INFO। Unused index-গুলো ব্যবহার পরিসংখ্যান/বাস্তব query pattern যাচাই ছাড়া সরানো হয়নি। Health Advisor-এ কোনো lint পাওয়া যায়নি।
+- Firebase Messaging Service code-এ token refresh-এর পর push token re-registration এবং notification preference/permission handling আছে। বাস্তব FCM delivery, notification tap deep-link এবং token rotation এখনো ডিভাইসে যাচাই করতে হবে।
+- Blocker: SMS OTP provider credentials/configuration, Firebase delivery verification, physical Samsung A56 test এবং production release signing/নীতিমালা review। Live payment অপরিবর্তিত ও বন্ধ অবস্থায় রাখা হয়েছে।
