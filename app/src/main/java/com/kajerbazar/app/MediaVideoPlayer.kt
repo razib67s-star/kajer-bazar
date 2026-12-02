@@ -39,7 +39,9 @@ fun MediaVideoPlayer(videoUrl: String) {
                 }
             })
             prepare()
-            playWhenReady = true
+            // Do not start every feed video simultaneously. The user starts playback
+            // with the visible PlayerView controls, just like a normal social feed.
+            playWhenReady = false
         }
     }
     DisposableEffect(player) {
