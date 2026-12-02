@@ -19,23 +19,28 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 
 /**
- * Keeps playback exclusive across every feed/profile video card.
- * A video starts only after the user presses Play in the player controls.
+ * Coordinates every feed/profile player in this process.
+ * A player's play request pauses all other registered players immediately,
+ * before waiting for playback to become active.
  */
 private object ActiveMediaVideoPlayer {
-    @Volatile private var activePlayer: ExoPlayer? = null
+    private val players = linkedSetOf<ExoPlayer>()
 
     @Synchronized
-    fun onStarted(player: ExoPlayer) {
-        if (activePlayer !== player) {
-            activePlayer?.pause()
-            activePlayer = player
+    fun register(player: ExoPlayer) {
+        players.add(player)
+    }
+
+    @Synchronized
+    fun requestPlayback(player: ExoPlayer) {
+        players.toList().forEach { other ->
+            if (other !== player && other.isPlaying) other.pause()
         }
     }
 
     @Synchronized
-    fun onReleased(player: ExoPlayer) {
-        if (activePlayer === player) activePlayer = null
+    fun release(player: ExoPlayer) {
+        players.remove(player)
     }
 }
 
@@ -59,18 +64,24 @@ fun MediaVideoPlayer(videoUrl: String) {
                     playbackError = true
                 }
 
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    if (playWhenReady) ActiveMediaVideoPlayer.requestPlayback(this@apply)
+                }
+
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (isPlaying) ActiveMediaVideoPlayer.onStarted(this@apply)
+                    if (isPlaying) ActiveMediaVideoPlayer.requestPlayback(this@apply)
                 }
             })
             prepare()
-            // Manual playback: do not start merely because a card entered the feed.
+            // Never autoplay when a card enters the feed or profile.
             playWhenReady = false
         }
     }
+
     DisposableEffect(player) {
+        ActiveMediaVideoPlayer.register(player)
         onDispose {
-            ActiveMediaVideoPlayer.onReleased(player)
+            ActiveMediaVideoPlayer.release(player)
             player.release()
         }
     }
