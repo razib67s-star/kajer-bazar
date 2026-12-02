@@ -79,7 +79,13 @@ object MessageRepository {
         if (code !in 200..299) error("চ্যাটের ছবি লোড হয়নি ($code): $body")
         val signed = JSONObject(body).optString("signedURL").ifBlank { JSONObject(body).optString("signedUrl") }
         if (signed.isBlank()) error("চ্যাটের ছবির নিরাপদ লিংক পাওয়া যায়নি।")
-        val resolved = if (signed.startsWith("http")) signed else BuildConfig.SUPABASE_URL.trimEnd('/') + if (signed.startsWith("/")) signed else "/$signed"
+        val storageBase = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1"
+        val resolved = when {
+            signed.startsWith("http://") || signed.startsWith("https://") -> signed
+            signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
+            signed.startsWith("/") -> storageBase + signed
+            else -> "$storageBase/$signed"
+        }
         synchronized(signedChatImageUrlCache) {
             signedChatImageUrlCache[path] = resolved to (now + 50 * 60 * 1000L)
         }
