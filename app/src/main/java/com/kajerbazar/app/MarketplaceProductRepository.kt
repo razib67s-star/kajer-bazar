@@ -40,14 +40,13 @@ object MarketplaceProductRepository {
 
     suspend fun list(token: String?, sellerId: String? = null): Result<List<Product>> = withContext(Dispatchers.IO) {
         runCatching {
-            val ownerFilter = if (sellerId.isNullOrBlank()) "" else "&seller_id=eq.${enc(sellerId)}"
             val visibilityFilter = if (sellerId.isNullOrBlank()) {
                 "&status=eq.published"
             } else {
                 "&or=(status.eq.published,seller_id.eq.${enc(sellerId)})"
             }
             val (status, body) = request(
-                "/rest/v1/marketplace_products?select=id,seller_id,title,description,category,price_paisa,district,upazila,image_path,status,created_at&order=created_at.desc&limit=100$visibilityFilter$ownerFilter",
+                "/rest/v1/marketplace_products?select=id,seller_id,title,description,category,price_paisa,district,upazila,image_path,status,created_at&order=created_at.desc&limit=100$visibilityFilter",
                 token
             )
             if (status !in 200..299) error("পণ্য লোড হয়নি ($status): $body")
