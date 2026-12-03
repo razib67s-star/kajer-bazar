@@ -99,7 +99,11 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         busy = true
         status = "আপলোড হচ্ছে…"
         val result = runCatching {
-            val mime = if (isCameraImage) "image/jpeg" else (mimeOverride ?: context.contentResolver.getType(uri).orEmpty())
+            val mime = PostComposerRules.normalizeMimeType(
+                if (isCameraImage) "image/jpeg" else (mimeOverride ?: context.contentResolver.getType(uri).orEmpty())
+            )
+            require(if (mime.startsWith("video/")) PostComposerRules.isSupportedVideoMime(mime)
+                else PostComposerRules.isSupportedImageMime(mime)) { "এই ফাইলের ছবি/ভিডিও ফরম্যাট সমর্থিত নয়।" }
             val bytes = withContext(Dispatchers.IO) {
                 if (bitmap != null) ByteArrayOutputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out); out.toByteArray() }
                 else context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("ফাইলটি পড়া যায়নি।")
@@ -324,15 +328,20 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                 val selected = mutableListOf<Pair<ByteArray, String>>()
                                 var errorText: String? = null
                                 for (uri in selectedImageUris) {
-                                    val mime = context.contentResolver.getType(uri).orEmpty()
+                                    val mime = PostComposerRules.normalizeMimeType(
+                                        context.contentResolver.getType(uri).orEmpty()
+                                    )
+                                    if (!PostComposerRules.isSupportedImageMime(mime)) {
+                                        errorText = "ছবির ফরম্যাট সমর্থিত নয়। JPEG, PNG, WEBP, HEIC বা AVIF ব্যবহার করুন。"
+                                        break
+                                    }
                                     val bytes = withContext(Dispatchers.IO) {
                                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                                     }
-                                    if (!mime.startsWith("image/") || bytes == null) {
-                                        errorText = "নির্বাচিত ছবি পড়া যায়নি। আবার নির্বাচন করুন।"; break
-                                    }
-                                    if (bytes.size > 8 * 1024 * 1024) {
-                                        errorText = "প্রতিটি ছবি সর্বোচ্চ ৮ MB হতে হবে।"; break
+                                    if (bytes == null || !PostComposerRules.isImageSizeAllowed(bytes.size.toLong())) {
+                                        errorText = if (bytes == null) "নির্বাচিত ছবি পড়া যায়নি। আবার নির্বাচন করুন。"
+                                            else "প্রতিটি ছবি সর্বোচ্চ ৮ MB হতে হবে。"
+                                        break
                                     }
                                     selected.add(bytes to mime)
                                 }
@@ -344,8 +353,8 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                 var failure: Throwable? = null
                                 for ((videoIndex, uri) in selectedVideoUris.withIndex()) {
                                     status = "ভিডিও ${videoIndex + 1}/$totalVideos আপলোড হচ্ছে…"
-                                    val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
-                                    if (mime !in setOf("video/mp4", "video/quicktime", "video/3gpp", "video/webm")) {
+                                    val mime = PostComposerRules.normalizeMimeType(context.contentResolver.getType(uri).orEmpty())
+                                    if (!PostComposerRules.isSupportedVideoMime(mime)) {
                                         failure = IllegalArgumentException("ভিডিও ফরম্যাট সমর্থিত নয়। MP4, MOV, 3GP বা WEBM ব্যবহার করুন।")
                                         break
                                     }

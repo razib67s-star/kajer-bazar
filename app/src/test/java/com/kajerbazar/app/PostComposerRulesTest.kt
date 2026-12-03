@@ -37,6 +37,33 @@ class PostComposerRulesTest {
         assertTrue(PostComposerRules.isVideoSizeAllowed(-1L))
     }
 
+    @Test fun acceptsOnlySupportedImageFormatsCaseInsensitively() {
+        listOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif")
+            .forEach { assertTrue(PostComposerRules.isSupportedImageMime(it)) }
+        assertTrue(PostComposerRules.isSupportedImageMime(" IMAGE/PNG; charset=binary "))
+        listOf("", "image/gif", "image/bmp", "image/svg+xml", "application/pdf", "video/mp4")
+            .forEach { assertFalse(PostComposerRules.isSupportedImageMime(it)) }
+    }
+
+    @Test fun validatesImageSizeBoundaries() {
+        val limit = 8L * 1024L * 1024L
+        assertTrue(PostComposerRules.isImageSizeAllowed(1L))
+        assertTrue(PostComposerRules.isImageSizeAllowed(limit))
+        assertFalse(PostComposerRules.isImageSizeAllowed(0L))
+        assertFalse(PostComposerRules.isImageSizeAllowed(limit + 1L))
+    }
+
+    @Test fun acceptsOnlySupportedVideoFormats() {
+        listOf("video/mp4", "video/quicktime", "video/3gpp", "video/webm")
+            .forEach { assertTrue(PostComposerRules.isSupportedVideoMime(it)) }
+        listOf("", "video/avi", "video/x-matroska", "image/jpeg")
+            .forEach { assertFalse(PostComposerRules.isSupportedVideoMime(it)) }
+    }
+
+    @Test fun normalizesMimeTypesBeforeValidation() {
+        assertEquals("image/jpeg", PostComposerRules.normalizeMimeType(" IMAGE/JPEG; charset=binary "))
+    }
+
     @Test fun keepsOnlyUnuploadedVideosAfterPartialSuccess() {
         val videos = listOf("video-1", "video-2", "video-3")
         assertEquals(listOf("video-2", "video-3"),

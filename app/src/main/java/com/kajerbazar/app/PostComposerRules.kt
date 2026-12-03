@@ -17,6 +17,15 @@ object PostComposerRules {
         return visibility in allowedVisibilities && hasContent && caption.length <= 500
     }
 
+    private val allowedImageMimes = setOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif")
+    private val allowedVideoMimes = setOf("video/mp4", "video/quicktime", "video/3gpp", "video/webm")
+
+    fun normalizeMimeType(mime: String): String = mime.substringBefore(';').trim().lowercase()
+    fun isSupportedImageMime(mime: String): Boolean = normalizeMimeType(mime) in allowedImageMimes
+    fun isSupportedVideoMime(mime: String): Boolean = normalizeMimeType(mime) in allowedVideoMimes
+    fun isImageSizeAllowed(sizeBytes: Long, maxBytes: Long = 8L * 1024L * 1024L): Boolean =
+        sizeBytes in 1L..maxBytes
+
     fun isVideoSizeAllowed(sizeBytes: Long, maxBytes: Long = 50L * 1024L * 1024L): Boolean =
         sizeBytes < 0L || sizeBytes in 1L..maxBytes
 

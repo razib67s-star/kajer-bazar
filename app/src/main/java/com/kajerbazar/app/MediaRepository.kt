@@ -43,14 +43,17 @@ object MediaRepository {
 
     private fun uploadObject(token: String, userId: String, bytes: ByteArray, mime: String): String {
         require(bytes.isNotEmpty()) { "ফাইলটি খালি।" }
-        val isVideo = mime.startsWith("video/")
+        val normalizedMime = PostComposerRules.normalizeMimeType(mime)
+        val isVideo = PostComposerRules.isSupportedVideoMime(normalizedMime)
+        val isImage = PostComposerRules.isSupportedImageMime(normalizedMime)
+        require(isVideo || isImage) { "এই ফাইলের ফরম্যাট সমর্থিত নয়।" }
         val maxBytes = if (isVideo) 50 * 1024 * 1024 else 8 * 1024 * 1024
         require(bytes.size <= maxBytes) {
             if (isVideo) "ভিডিও সর্বোচ্চ ৫০ MB হতে হবে।" else "প্রতিটি ছবি সর্বোচ্চ ৮ MB হতে হবে।"
         }
-        val ext = when (mime.lowercase()) {
+        val ext = when (normalizedMime) {
             "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"
-            "image/gif" -> "gif"; "image/bmp" -> "bmp"; "image/heic" -> "heic"; "image/heif" -> "heif"; "image/avif" -> "avif"
+            "image/heic" -> "heic"; "image/heif" -> "heif"; "image/avif" -> "avif"
             "video/mp4" -> "mp4"; "video/quicktime" -> "mov"; "video/3gpp" -> "3gp"; "video/webm" -> "webm"
             else -> error("এই ফাইলের ফরম্যাট সমর্থিত নয়।")
         }
@@ -59,7 +62,7 @@ object MediaRepository {
         val upload = connection("/storage/v1/object/community-media/$encoded", token)
         try {
             upload.requestMethod = "POST"; upload.doOutput = true
-            upload.setRequestProperty("Content-Type", mime)
+            upload.setRequestProperty("Content-Type", normalizedMime)
             upload.setRequestProperty("x-upsert", "false")
             upload.outputStream.use { it.write(bytes) }
             val status = upload.responseCode
@@ -109,7 +112,12 @@ object MediaRepository {
         withContext(Dispatchers.IO) {
             runCatching {
                 require(images.isNotEmpty() && images.size <= 10) { "এক পোস্টে ১ থেকে ১০টি ছবি নির্বাচন করুন।" }
-                require(images.all { it.second.startsWith("image/") }) { "শুধু ছবি নির্বাচন করুন।" }
+                require(images.all { PostComposerRules.isSupportedImageMime(it.second) }) {
+                    "ছবির ফরম্যাট সমর্থিত নয়। JPEG, PNG, WEBP, HEIC বা AVIF ব্যবহার করুন।"
+                }
+                require(images.all { PostComposerRules.isImageSizeAllowed(it.first.size.toLong()) }) {
+                    "প্রতিটি ছবি সর্বোচ্চ ৮ MB হতে হবে।"
+                }
                 val uploadedPaths = mutableListOf<String>()
                 try {
                     images.forEach { (bytes, mime) ->
