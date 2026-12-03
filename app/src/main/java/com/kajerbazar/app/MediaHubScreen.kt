@@ -700,6 +700,9 @@ private fun MediaPostCard(
     var liked by remember(post.id, post.likedByMe) { mutableStateOf(post.likedByMe) }
     var saved by remember(post.id, post.savedByMe) { mutableStateOf(post.savedByMe) }
     var likeCount by remember(post.id, post.likeCount) { mutableStateOf(post.likeCount) }
+    var likeBusy by remember(post.id) { mutableStateOf(false) }
+    var likeMessage by remember(post.id) { mutableStateOf("") }
+    var commentCount by remember(post.id, post.commentCount) { mutableStateOf(post.commentCount) }
     var showComments by remember(post.id) { mutableStateOf(false) }
     var comments by remember(post.id) { mutableStateOf<List<MediaRepository.Comment>>(emptyList()) }
     var commentText by remember(post.id) { mutableStateOf("") }
@@ -810,23 +813,28 @@ private fun MediaPostCard(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("$likeCount লাইক", style = MaterialTheme.typography.labelMedium)
-                Text("${post.commentCount} মন্তব্য", style = MaterialTheme.typography.labelMedium)
+                Text("$commentCount মন্তব্য", style = MaterialTheme.typography.labelMedium)
             }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                TextButton(onClick = {
+                TextButton(enabled = !likeBusy, onClick = {
                     val auth = token
                     val uid = userId
                     if (auth == null || uid == null) onLogin() else scope.launch {
                         val next = !liked
+                        likeBusy = true
+                        likeMessage = ""
                         val result = MediaRepository.setLiked(auth, post.id, uid, next)
                         if (result.isSuccess) {
                             liked = next
                             likeCount = (likeCount + if (next) 1 else -1).coerceAtLeast(0)
                             onChanged()
+                        } else {
+                            likeMessage = result.exceptionOrNull()?.message ?: "লাইক আপডেট হয়নি। আবার চেষ্টা করুন।"
                         }
+                        likeBusy = false
                     }
-                }) { Text(if (liked) "♥ লাইক দিয়েছেন" else "♡ লাইক") }
+                }) { Text(if (likeBusy) "অপেক্ষা…" else if (liked) "♥ লাইক দিয়েছেন" else "♡ লাইক") }
                 TextButton(onClick = {
                     val auth = token
                     val uid = userId
@@ -839,9 +847,12 @@ private fun MediaPostCard(
                             commentLoading = true
                             commentMessage = ""
                             val result = MediaRepository.getComments(auth, post.id)
-                            comments = result.getOrElse {
-                                commentMessage = it.message ?: "মন্তব্য লোড হয়নি।"
-                                emptyList()
+                            if (result.isSuccess) {
+                                comments = result.getOrThrow()
+                                commentMessage = ""
+                                commentCount = comments.size.toLong()
+                            } else {
+                                commentMessage = result.exceptionOrNull()?.message ?: "মন্তব্য লোড হয়নি।"
                             }
                             commentLoading = false
                         }
@@ -867,6 +878,9 @@ private fun MediaPostCard(
                     context.startActivity(Intent.createChooser(share, "পোস্ট শেয়ার করুন"))
                 }) { Text("↗ শেয়ার") }
             }
+            if (likeMessage.isNotBlank()) {
+                Text(likeMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
             TextButton(onClick = {
                 if (token == null || userId == null) onLogin() else {
                     reportReason = ""
@@ -877,7 +891,22 @@ private fun MediaPostCard(
             if (showComments) {
                 HorizontalDivider()
                 if (commentLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (commentMessage.isNotBlank()) Text(commentMessage, color = MaterialTheme.colorScheme.error)
+                if (commentMessage.isNotBlank()) {
+                    Text(commentMessage, color = MaterialTheme.colorScheme.error)
+                    TextButton(enabled = !commentLoading, onClick = {
+                        val auth = token
+                        if (auth != null) scope.launch {
+                            commentLoading = true
+                            val retry = MediaRepository.getComments(auth, post.id)
+                            if (retry.isSuccess) {
+                                comments = retry.getOrThrow()
+                                commentCount = comments.size.toLong()
+                                commentMessage = ""
+                            } else commentMessage = retry.exceptionOrNull()?.message ?: "মন্তব্য লোড হয়নি।"
+                            commentLoading = false
+                        }
+                    }) { Text("আবার চেষ্টা করুন") }
+                }
                 comments.forEach { comment ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (comment.authorAvatarUrl.isNotBlank()) AsyncImage(comment.authorAvatarUrl, null,
@@ -902,12 +931,27 @@ private fun MediaPostCard(
                                 val result = MediaRepository.addComment(auth, post.id, uid, commentText)
                                 if (result.isSuccess) {
                                     commentText = ""
+                                    commentMessage = ""
                                     val refreshedComments = MediaRepository.getComments(auth, post.id)
-                                    comments = refreshedComments.getOrElse {
-                                        commentMessage = it.message ?: "মন্তব্য লোড হয়নি।"
-                                        emptyList()
+                                    if (refreshedComments.isSuccess) {
+                                        comments = refreshedComments.getOrThrow()
+                                        commentCount = comments.size.toLong()
+                                    } else {
+                                        comments = comments + MediaRepository.Comment(
+                                            id = "pending-${System.currentTimeMillis()}",
+                                            postId = post.id,
+                                            userId = uid,
+                                            body = commentText,
+                                            createdAt = "",
+                                            authorName = "আপনি",
+                                            authorAvatarUrl = ""
+                                        )
+                                        commentCount += 1
+                                        commentMessage = "মন্তব্য পাঠানো হয়েছে, তবে তালিকা রিফ্রেশ হয়নি।"
                                     }
                                     onChanged()
+                                } else {
+                                    commentMessage = result.exceptionOrNull()?.message ?: "মন্তব্য পাঠানো যায়নি। আবার চেষ্টা করুন।"
                                 }
                                 commentLoading = false
                             }
