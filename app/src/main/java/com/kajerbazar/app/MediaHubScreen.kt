@@ -645,23 +645,47 @@ private fun CommunityPageFeedCard(post: CommunityPagesRepository.PagePost) {
 
 @Composable
 fun MediaPostsSection(token: String?, userId: String?, onLogin: () -> Unit, profileUserId: String? = userId, onOpenProfile: (String) -> Unit = {}) {
-    var posts by remember { mutableStateOf<List<MediaRepository.Post>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
+    var posts by remember(profileUserId) { mutableStateOf<List<MediaRepository.Post>>(emptyList()) }
+    var loading by remember(profileUserId) { mutableStateOf(false) }
+    var loadError by remember(profileUserId) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     fun refresh() {
         scope.launch {
             loading = true
-            posts = MediaRepository.feed(token, userId, profileUserId).getOrNull().orEmpty()
+            loadError = ""
+            val result = MediaRepository.feed(token, userId, profileUserId)
+            if (result.isSuccess) {
+                posts = result.getOrNull().orEmpty()
+            } else {
+                // Do not replace a previously loaded profile wall with an empty list
+                // when a temporary network or signed-media request fails.
+                loadError = result.exceptionOrNull()?.message ?: "প্রোফাইলের পোস্ট লোড হয়নি।"
+            }
             loading = false
         }
     }
-    // Reload this section whenever the viewed worker profile changes.
+    // Reload this section whenever the viewed worker profile or viewer changes.
     LaunchedEffect(token, userId, profileUserId) { refresh() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         HorizontalDivider()
         Text(if (profileUserId == userId) "আমার পোস্ট" else "এই প্রোফাইলের পোস্ট", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (!loading && posts.isEmpty()) Text("আপনার প্রকাশিত ছবি ও ভিডিও এখানে দেখা যাবে।")
+        if (loadError.isNotBlank()) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("পোস্ট লোড করা যায়নি", fontWeight = FontWeight.SemiBold)
+                    Text(loadError, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { refresh() }, enabled = !loading) {
+                        Text("আবার চেষ্টা করুন")
+                    }
+                }
+            }
+        }
+        if (!loading && loadError.isBlank() && posts.isEmpty()) {
+            Text(if (profileUserId == userId) "আপনার প্রকাশিত লেখা, ছবি ও ভিডিও এখানে দেখা যাবে।"
+                else "এই ব্যবহারকারীর কোনো প্রকাশিত পোস্ট নেই।")
+        }
         posts.forEach { post -> MediaPostCard(post, token, userId, onLogin, onOpenProfile) { refresh() } }
     }
 }
