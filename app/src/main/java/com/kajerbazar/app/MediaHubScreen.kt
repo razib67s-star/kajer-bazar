@@ -224,7 +224,40 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         supportingText = { Text("${caption.length}/500") })
                 }
                 if (selectedVideoUris.isNotEmpty()) {
-                    Text("${selectedVideoUris.size}টি ভিডিও যোগ করা হয়েছে। পোস্ট বাটনে চাপলে ক্যাপশনসহ প্রকাশ হবে।", style = MaterialTheme.typography.labelLarge)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("ভিডিও প্রিভিউ — পোস্টের আগে দেখে নিন", style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold)
+                        selectedVideoUris.forEachIndexed { index, uri ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("ভিডিও ${index + 1}", style = MaterialTheme.typography.labelMedium)
+                                    AndroidView(
+                                        factory = { viewContext ->
+                                            VideoView(viewContext).apply {
+                                                setVideoURI(uri)
+                                                val controls = MediaController(viewContext)
+                                                controls.setAnchorView(this)
+                                                setMediaController(controls)
+                                                setOnPreparedListener { mediaPlayer ->
+                                                    mediaPlayer.isLooping = false
+                                                    pause()
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().height(190.dp)
+                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        TextButton(enabled = !busy, onClick = {
+                                            selectedVideoUris = selectedVideoUris.filterIndexed { i, _ -> i != index }
+                                        }) { Text("এই ভিডিওটি বাদ দিন") }
+                                    }
+                                }
+                            }
+                        }
+                        Text("ভিডিও নিজে থেকে চলবে না। ▶ চাপ দিয়ে প্রিভিউ দেখুন; আপলোড ব্যর্থ হলে ভিডিওটি তালিকায় থাকবে।",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 if (selectedImageUris.isNotEmpty()) {
                     Text("${selectedImageUris.size}টি ছবি যোগ করা হয়েছে", style = MaterialTheme.typography.labelLarge)
