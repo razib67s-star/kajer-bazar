@@ -211,8 +211,6 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             TextButton(onClick = { refresh() }, enabled = !busy) { Text("↻ রিফ্রেশ") }
         }
 
-        RadioTvSection()
-
         StoriesSection(token = token, userId = userId, onLogin = onLogin)
 
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
@@ -497,6 +495,8 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                 }
             }
         }
+        // Keep entertainment separate from the Facebook-style social feed stream.
+        RadioTvSection()
     }
 
     cameraReviewPhoto?.let { photo ->

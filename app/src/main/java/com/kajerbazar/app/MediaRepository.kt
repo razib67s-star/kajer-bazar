@@ -25,14 +25,14 @@ object MediaRepository {
             setRequestProperty("Accept", "application/json")
         }
 
-    private fun request(path: String, token: String?, method: String = "GET", body: JSONObject? = null): Pair<Int, String> {
+    private fun request(path: String, token: String?, method: String = "GET", body: JSONObject? = null, prefer: String? = null): Pair<Int, String> {
         val conn = connection(path, token)
         try {
             conn.requestMethod = method
             if (body != null) {
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
-                if (path.startsWith("/rest/v1/")) conn.setRequestProperty("Prefer", "return=minimal")
+                if (path.startsWith("/rest/v1/")) conn.setRequestProperty("Prefer", prefer ?: "return=minimal")
                 conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             }
             val status = conn.responseCode
@@ -305,8 +305,9 @@ object MediaRepository {
             runCatching {
                 val pid = URLEncoder.encode(postId, "UTF-8")
                 val uid = URLEncoder.encode(userId, "UTF-8")
-                val result = if (liked) request("/rest/v1/media_post_likes", token, "POST",
-                    JSONObject().put("post_id", postId).put("user_id", userId))
+                val result = if (liked) request("/rest/v1/media_post_likes?on_conflict=post_id,user_id", token, "POST",
+                    JSONObject().put("post_id", postId).put("user_id", userId),
+                    prefer = "resolution=merge-duplicates,return=minimal")
                 else request("/rest/v1/media_post_likes?post_id=eq.$pid&user_id=eq.$uid", token, "DELETE")
                 if (result.first !in 200..299) error("লাইক আপডেট হয়নি (${result.first}): ${result.second}")
             }

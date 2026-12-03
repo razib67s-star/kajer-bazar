@@ -19,20 +19,19 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
 object StoriesRepository {
     data class Story(
-        val id: String, val userId: String, val mediaType: String, val url: String,
+        val id: String, val userId: String, val storagePath: String, val mediaType: String, val url: String,
         val caption: String, val createdAt: String, val authorName: String, val avatarUrl: String
     )
 
@@ -77,16 +76,14 @@ object StoriesRepository {
 
     suspend fun feed(token: String): Result<List<Story>> = withContext(Dispatchers.IO) {
         runCatching {
-            val now = URLEncoder.encode(SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-                timeZone = java.util.TimeZone.getTimeZone("UTC")
-            }.format(Date()), "UTF-8")
-            val (code, body) = request("/rest/v1/media_stories?select=id,user_id,storage_path,media_type,caption,created_at,author_name,author_avatar_url&expires_at=gt.$now&order=created_at.desc&limit=100", token)
+            // RLS enforces expires_at > database now(); do not trust the device clock.
+            val (code, body) = request("/rest/v1/media_stories?select=id,user_id,storage_path,media_type,caption,created_at,author_name,author_avatar_url&order=created_at.desc&limit=100", token)
             if (code !in 200..299) error("স্টোরি লোড হয়নি ($code): $body")
             val rows = JSONArray(body)
             (0 until rows.length()).map { i ->
                 val row = rows.getJSONObject(i)
                 val path = row.getString("storage_path")
-                Story(row.getString("id"), row.getString("user_id"), row.getString("media_type"),
+                Story(row.getString("id"), row.getString("user_id"), path, row.getString("media_type"),
                     signedUrl(token, path), row.optString("caption"), row.optString("created_at"),
                     row.optString("author_name", "ব্যবহারকারী"), row.optString("author_avatar_url"))
             }
@@ -131,6 +128,26 @@ object StoriesRepository {
                 if (insertCode !in 200..299) error("স্টোরি প্রকাশ হয়নি ($insertCode): $insertBody")
             }
         }
+
+    suspend fun delete(token: String, story: Story, currentUserId: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                require(story.userId == currentUserId) { "শুধু নিজের স্টোরি মুছতে পারবেন।" }
+                val (storageCode, storageBody) = request(
+                    "/storage/v1/object/community-media", token, "DELETE",
+                    JSONObject().put("prefixes", JSONArray().put(story.storagePath))
+                )
+                if (storageCode !in 200..299) {
+                    error("স্টোরির ছবি/ভিডিও মুছতে পারেনি ($storageCode): $storageBody")
+                }
+                val id = URLEncoder.encode(story.id, "UTF-8")
+                val uid = URLEncoder.encode(currentUserId, "UTF-8")
+                val (rowCode, rowBody) = request(
+                    "/rest/v1/media_stories?id=eq.$id&user_id=eq.$uid", token, "DELETE"
+                )
+                if (rowCode !in 200..299) error("স্টোরির তথ্য মুছতে পারেনি ($rowCode): $rowBody")
+            }
+        }
 }
 
 @Composable
@@ -142,6 +159,8 @@ fun StoriesSection(token: String?, userId: String?, onLogin: () -> Unit) {
     var caption by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleteBusy by remember { mutableStateOf(false) }
 
     fun refresh() {
         val auth = token ?: return
@@ -185,7 +204,24 @@ fun StoriesSection(token: String?, userId: String?, onLogin: () -> Unit) {
         if (uri != null) scope.launch { upload(uri, true) }
     }
 
-    LaunchedEffect(token, userId) { refresh() }
+    // Re-check the server-side expiry while the screen remains open.
+    LaunchedEffect(token, userId) {
+        while (true) {
+            val auth = token
+            if (!auth.isNullOrBlank()) {
+                val result = StoriesRepository.feed(auth)
+                if (result.isSuccess) {
+                    val latest = result.getOrNull().orEmpty()
+                    stories = latest
+                    if (selected != null && latest.none { it.id == selected?.id }) {
+                        selected = null
+                        confirmDelete = false
+                    }
+                }
+            }
+            delay(60_000)
+        }
+    }
 
     Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -288,7 +324,50 @@ fun StoriesSection(token: String?, userId: String?, onLogin: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            confirmButton = { TextButton(onClick = { selected = null }) { Text("বন্ধ করুন") } }
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (story.userId == userId) {
+                        TextButton(enabled = !deleteBusy, onClick = {
+                            if (!confirmDelete) {
+                                confirmDelete = true
+                            } else {
+                                val auth = token
+                                val uid = userId
+                                if (auth != null && uid != null) scope.launch {
+                                    deleteBusy = true
+                                    val result = StoriesRepository.delete(auth, story, uid)
+                                    deleteBusy = false
+                                    if (result.isSuccess) {
+                                        stories = stories.filterNot { it.id == story.id }
+                                        selected = null
+                                        confirmDelete = false
+                                        message = "স্টোরি মুছে ফেলা হয়েছে।"
+                                    } else {
+                                        message = result.exceptionOrNull()?.message ?: "স্টোরি মুছতে পারেনি।"
+                                    }
+                                }
+                            }
+                        }) {
+                            Text(when {
+                                deleteBusy -> "মুছছে…"
+                                confirmDelete -> "নিশ্চিত মুছুন"
+                                else -> "স্টোরি মুছুন"
+                            })
+                        }
+                    }
+                    TextButton(enabled = !deleteBusy, onClick = {
+                        selected = null
+                        confirmDelete = false
+                    }) { Text("বন্ধ করুন") }
+                }
+            },
+            dismissButton = {
+                if (confirmDelete) {
+                    TextButton(enabled = !deleteBusy, onClick = { confirmDelete = false }) {
+                        Text("ফিরে যান")
+                    }
+                }
+            }
         )
     }
 }
