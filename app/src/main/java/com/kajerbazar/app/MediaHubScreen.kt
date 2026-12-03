@@ -928,7 +928,8 @@ private fun MediaPostCard(
                             val uid = userId
                             if (auth != null && uid != null) scope.launch {
                                 commentLoading = true
-                                val result = MediaRepository.addComment(auth, post.id, uid, commentText)
+                                val submittedComment = commentText.trim()
+                                val result = MediaRepository.addComment(auth, post.id, uid, submittedComment)
                                 if (result.isSuccess) {
                                     commentText = ""
                                     commentMessage = ""
@@ -941,7 +942,7 @@ private fun MediaPostCard(
                                             id = "pending-${System.currentTimeMillis()}",
                                             postId = post.id,
                                             userId = uid,
-                                            body = commentText,
+                                            body = submittedComment,
                                             createdAt = "",
                                             authorName = "আপনি",
                                             authorAvatarUrl = ""
