@@ -232,11 +232,13 @@ private object SocialFollowRepository {
         }
     }
 
-    suspend fun stats(profileId: String): Result<Pair<Int, Int>> {
-        val encoded = java.net.URLEncoder.encode(profileId, "UTF-8")
-        val followers = exactCount("followed_id=eq.$encoded").getOrThrow()
-        val following = exactCount("follower_id=eq.$encoded").getOrThrow()
-        return Result.success(followers to following)
+    suspend fun stats(profileId: String): Result<Pair<Int, Int>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val encoded = java.net.URLEncoder.encode(profileId, "UTF-8")
+            val followers = exactCount("followed_id=eq.$encoded").getOrThrow()
+            val following = exactCount("follower_id=eq.$encoded").getOrThrow()
+            followers to following
+        }
     }
 
     suspend fun isFollowing(token: String, viewerId: String, profileId: String): Boolean = withContext(Dispatchers.IO) {
