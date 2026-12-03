@@ -107,7 +107,7 @@ object MarketplaceProductRepository {
 
     suspend fun update(
         token: String, sellerId: String, productId: String, title: String, description: String,
-        category: String, priceTaka: Long, district: String, upazila: String
+        category: String, priceTaka: Long, district: String, upazila: String, imagePath: String? = null
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanTitle = title.trim()
@@ -121,6 +121,7 @@ object MarketplaceProductRepository {
                 .put("price_paisa", priceTaka * 100)
                 .put("district", district.trim().take(80))
                 .put("upazila", upazila.trim().take(80))
+            if (!imagePath.isNullOrBlank()) json.put("image_path", imagePath)
             val path = "/rest/v1/marketplace_products?id=eq.${enc(productId)}&seller_id=eq.${enc(sellerId)}"
             val (status, body) = request(path, token, "PATCH", json)
             if (status !in 200..299) error("পণ্যের তথ্য আপডেট হয়নি ($status): $body")

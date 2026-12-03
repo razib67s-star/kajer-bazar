@@ -135,7 +135,7 @@ fun ProductMarketplaceScreen(
                                 val amount = price.toLongOrNull()
                                 val result = if (amount == null) Result.failure(IllegalArgumentException("সঠিক দাম লিখুন।"))
                                     else editingProductId?.let { productId ->
-                                        MarketplaceProductRepository.update(auth, uid, productId, title, description, category, amount, district, upazila)
+                                        MarketplaceProductRepository.update(auth, uid, productId, title, description, category, amount, district, upazila, productImagePath.takeIf { it.isNotBlank() })
                                     } ?: MarketplaceProductRepository.create(auth, uid, title, description, category, amount, district, upazila, productImagePath)
                                 saving = false
                                 if (result.isSuccess) {
