@@ -28,6 +28,15 @@ class PostComposerRulesTest {
         assertTrue(PostComposerRules.canPublish("ক".repeat(500), false, false, "public"))
     }
 
+    @Test fun validatesKnownVideoSizeBeforeReadingFile() {
+        val limit = 50L * 1024L * 1024L
+        assertTrue(PostComposerRules.isVideoSizeAllowed(12L * 1024L * 1024L))
+        assertTrue(PostComposerRules.isVideoSizeAllowed(limit))
+        assertFalse(PostComposerRules.isVideoSizeAllowed(limit + 1L))
+        assertFalse(PostComposerRules.isVideoSizeAllowed(0L))
+        assertTrue(PostComposerRules.isVideoSizeAllowed(-1L))
+    }
+
     @Test fun keepsOnlyUnuploadedVideosAfterPartialSuccess() {
         val videos = listOf("video-1", "video-2", "video-3")
         assertEquals(listOf("video-2", "video-3"),

@@ -328,6 +328,15 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                         failure = IllegalArgumentException("ভিডিও ফরম্যাট সমর্থিত নয়। MP4, MOV, 3GP বা WEBM ব্যবহার করুন।")
                                         break
                                     }
+                                    val knownSize = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+                                        }.getOrDefault(-1L)
+                                    }
+                                    if (!PostComposerRules.isVideoSizeAllowed(knownSize)) {
+                                        failure = IllegalArgumentException("প্রতিটি ভিডিও সর্বোচ্চ ৫০ MB হতে হবে।")
+                                        break
+                                    }
                                     val bytes = withContext(Dispatchers.IO) {
                                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                                     }
@@ -335,7 +344,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                         failure = IllegalArgumentException("নির্বাচিত ভিডিও পড়া যায়নি। আবার নির্বাচন করুন।")
                                         break
                                     }
-                                    if (bytes.size > 50 * 1024 * 1024) {
+                                    if (!PostComposerRules.isVideoSizeAllowed(bytes.size.toLong())) {
                                         failure = IllegalArgumentException("প্রতিটি ভিডিও সর্বোচ্চ ৫০ MB হতে হবে।")
                                         break
                                     }

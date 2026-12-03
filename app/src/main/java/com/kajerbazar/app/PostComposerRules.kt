@@ -17,6 +17,9 @@ object PostComposerRules {
         return visibility in allowedVisibilities && hasContent && caption.length <= 500
     }
 
+    fun isVideoSizeAllowed(sizeBytes: Long, maxBytes: Long = 50L * 1024L * 1024L): Boolean =
+        sizeBytes < 0L || sizeBytes in 1L..maxBytes
+
     fun <T> remainingAfterSuccessfulUploads(items: List<T>, uploadedCount: Int): List<T> =
         items.drop(uploadedCount.coerceIn(0, items.size))
 }
