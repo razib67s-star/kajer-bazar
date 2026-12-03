@@ -316,7 +316,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                 refresh()
                             } else status = result.exceptionOrNull()?.message ?: "পোস্ট প্রকাশ হয়নি।"
                         }
-                    }, enabled = !busy && postVisibility.isNotBlank() && (caption.isNotBlank() || selectedImageUris.isNotEmpty() || selectedVideoUris.isNotEmpty()), modifier = Modifier.weight(1f)) {
+                    }, enabled = !busy && PostComposerRules.canPublish(caption, selectedImageUris.isNotEmpty(), selectedVideoUris.isNotEmpty(), postVisibility), modifier = Modifier.weight(1f)) {
                         Text(if (busy) "অপেক্ষা" else "পোস্ট")
                     }
                 }
