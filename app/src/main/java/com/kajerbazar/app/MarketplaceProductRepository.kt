@@ -41,8 +41,13 @@ object MarketplaceProductRepository {
     suspend fun list(token: String?, sellerId: String? = null): Result<List<Product>> = withContext(Dispatchers.IO) {
         runCatching {
             val ownerFilter = if (sellerId.isNullOrBlank()) "" else "&seller_id=eq.${enc(sellerId)}"
+            val visibilityFilter = if (sellerId.isNullOrBlank()) {
+                "&status=eq.published"
+            } else {
+                "&or=(status.eq.published,seller_id.eq.${enc(sellerId)})"
+            }
             val (status, body) = request(
-                "/rest/v1/marketplace_products?select=id,seller_id,title,description,category,price_paisa,district,upazila,image_path,status,created_at&status=eq.published&order=created_at.desc&limit=100$ownerFilter",
+                "/rest/v1/marketplace_products?select=id,seller_id,title,description,category,price_paisa,district,upazila,image_path,status,created_at&order=created_at.desc&limit=100$visibilityFilter$ownerFilter",
                 token
             )
             if (status !in 200..299) error("পণ্য লোড হয়নি ($status): $body")
@@ -125,6 +130,18 @@ object MarketplaceProductRepository {
             val path = "/rest/v1/marketplace_products?id=eq.${enc(productId)}&seller_id=eq.${enc(sellerId)}"
             val (status, body) = request(path, token, "PATCH", json)
             if (status !in 200..299) error("পণ্যের তথ্য আপডেট হয়নি ($status): $body")
+        }
+    }
+
+    suspend fun updateStatus(
+        token: String, sellerId: String, productId: String, newStatus: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(newStatus in setOf("published", "sold", "hidden")) { "অবৈধ পণ্যের অবস্থা।" }
+            val json = JSONObject().put("status", newStatus)
+            val path = "/rest/v1/marketplace_products?id=eq.${enc(productId)}&seller_id=eq.${enc(sellerId)}"
+            val (status, body) = request(path, token, "PATCH", json)
+            if (status !in 200..299) error("পণ্যের অবস্থা পরিবর্তন হয়নি ($status): $body")
         }
     }
 
