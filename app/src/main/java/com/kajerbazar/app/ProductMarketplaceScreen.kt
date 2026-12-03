@@ -45,6 +45,7 @@ fun ProductMarketplaceScreen(
     var productSearch by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("সব") }
     var showOnlyMyProducts by remember { mutableStateOf(false) }
+    var productSort by remember { mutableStateOf("নতুন") }
     var districtFilter by remember { mutableStateOf("") }
     var productImagePath by remember { mutableStateOf("") }
     var editingImageUrl by remember { mutableStateOf("") }
@@ -204,7 +205,26 @@ fun ProductMarketplaceScreen(
                     product.sellerName, product.district, product.upazila)
                     .any { it.contains(productSearch.trim(), ignoreCase = true) })
         }
-        if (!loading && filteredProducts.isEmpty()) {
+
+        Text("পণ্য সাজান", style = MaterialTheme.typography.labelMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("নতুন", "দাম কম", "দাম বেশি").forEach { option ->
+                FilterChip(
+                    selected = productSort == option,
+                    onClick = { productSort = option },
+                    label = { Text(option) }
+                )
+            }
+        }
+        val sortedProducts = when (productSort) {
+            "দাম কম" -> filteredProducts.sortedBy { it.pricePaisa }
+            "দাম বেশি" -> filteredProducts.sortedByDescending { it.pricePaisa }
+            else -> filteredProducts.sortedByDescending { it.createdAt }
+        }
+        if (!loading && sortedProducts.isEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp)) {
                     Text(
@@ -228,7 +248,7 @@ fun ProductMarketplaceScreen(
                 }
             }
         }
-        filteredProducts.forEach { product ->
+        sortedProducts.forEach { product ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (product.imageUrl.isNotBlank()) AsyncImage(model = product.imageUrl, contentDescription = product.title, modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).clip(RoundedCornerShape(12.dp)))
