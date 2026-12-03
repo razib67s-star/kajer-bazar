@@ -304,7 +304,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                     }
                     Text("পোস্ট করার আগেই দর্শক নির্বাচন করুন।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     DropdownMenu(expanded = visibilityMenuExpanded, onDismissRequest = { visibilityMenuExpanded = false }) {
-                        listOf("public" to "সবার জন্য (Public)", "followers" to "ফলোয়ারদের জন্য (Followers)", "only_me" to "শুধু আমি (Only Me)").forEach { (value, label) ->
+                        listOf("public" to "🌏 Public — সবাই", "friends_followers" to "👫 Friends / Followers — বন্ধু ও ফলোয়ার", "only_me" to "🔒 Only me — শুধু আমি").forEach { (value, label) ->
                             DropdownMenuItem(text = { Text(label) }, onClick = { postVisibility = value; visibilityMenuExpanded = false })
                         }
                     }
@@ -512,7 +512,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         supportingText = { Text("${cameraReviewCaption.length}/500") },
                         minLines = 2, maxLines = 5)
                     Text("কারা ছবিটি দেখবে?", fontWeight = FontWeight.SemiBold)
-                    listOf("public" to "Public — সবাই", "followers" to "Followers — ফলোয়াররা", "only_me" to "Only me — শুধু আমি").forEach { (value, label) ->
+                    listOf("public" to "🌏 Public — সবাই", "friends_followers" to "👫 Friends / Followers — বন্ধু ও ফলোয়ার", "only_me" to "🔒 Only me — শুধু আমি").forEach { (value, label) ->
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             RadioButton(selected = postVisibility == value, onClick = { postVisibility = value })
                             Text(label, modifier = Modifier.weight(1f))
@@ -561,6 +561,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
 
 private fun postVisibilityLabel(value: String): String = when (value) {
     "followers" -> "শুধু ফলোয়ার"
+    "friends_followers" -> "বন্ধু ও ফলোয়ার"
     "only_me" -> "শুধু আমি"
     else -> "সবার জন্য"
 }
@@ -986,7 +987,7 @@ private fun MediaPostCard(
                     Box {
                         TextButton(onClick = { editVisibilityMenuExpanded = true }) { Text("দর্শক: ${postVisibilityLabel(editVisibility)} ▾") }
                         DropdownMenu(expanded = editVisibilityMenuExpanded, onDismissRequest = { editVisibilityMenuExpanded = false }) {
-                            listOf("public" to "সবার জন্য (Public)", "followers" to "শুধু ফলোয়ার", "only_me" to "শুধু আমি (Only Me)").forEach { (value, label) ->
+                            listOf("public" to "🌏 Public — সবাই", "friends_followers" to "👫 Friends / Followers — বন্ধু ও ফলোয়ার", "only_me" to "🔒 Only me — শুধু আমি").forEach { (value, label) ->
                                 DropdownMenuItem(text = { Text(label) }, onClick = { editVisibility = value; editVisibilityMenuExpanded = false })
                             }
                         }
