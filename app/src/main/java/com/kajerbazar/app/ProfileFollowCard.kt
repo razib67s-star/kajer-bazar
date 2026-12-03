@@ -25,14 +25,41 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
     var peopleTitle by remember(profileId) { mutableStateOf("") }
     var peopleLoading by remember(profileId) { mutableStateOf(false) }
     var people by remember(profileId) { mutableStateOf<List<SocialFollowRepository.Person>>(emptyList()) }
+    var peopleError by remember(profileId) { mutableStateOf("") }
+    var statsError by remember(profileId) { mutableStateOf("") }
+    var statsLoading by remember(profileId) { mutableStateOf(false) }
+    var showingFollowers by remember(profileId) { mutableStateOf(true) }
 
     suspend fun refresh() {
+        statsLoading = true
         val stats = SocialFollowRepository.stats(profileId)
-        followers = stats.first
-        following = stats.second
+        if (stats.isSuccess) {
+            followers = stats.getOrThrow().first
+            following = stats.getOrThrow().second
+            statsError = ""
+        } else {
+            statsError = stats.exceptionOrNull()?.message ?: "ফলো তথ্য লোড করা যায়নি"
+        }
         if (viewerId != null && token != null) {
             isFollowing = SocialFollowRepository.isFollowing(token, viewerId, profileId)
         }
+        statsLoading = false
+    }
+
+    suspend fun loadPeople(showFollowers: Boolean) {
+        val auth = token ?: return
+        showingFollowers = showFollowers
+        peopleTitle = if (showFollowers) "ফলোয়ার তালিকা" else "যাদের ফলো করছেন"
+        peopleLoading = true
+        peopleError = ""
+        peopleDialog = true
+        val result = SocialFollowRepository.people(auth, profileId, showFollowers)
+        if (result.isSuccess) {
+            people = result.getOrThrow()
+        } else {
+            peopleError = result.exceptionOrNull()?.message ?: "তালিকা লোড করা যায়নি"
+        }
+        peopleLoading = false
     }
     LaunchedEffect(profileId, viewerId, token) { refresh() }
 
@@ -52,11 +79,7 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
                         TextButton(contentPadding = PaddingValues(0.dp), onClick = {
                             val auth = token
                             if (auth == null) onLogin() else scope.launch {
-                                peopleTitle = "ফলোয়ার তালিকা"
-                                peopleLoading = true
-                                peopleDialog = true
-                                people = SocialFollowRepository.people(auth, profileId, true).getOrNull().orEmpty()
-                                peopleLoading = false
+                                scope.launch { loadPeople(true) }
                             }
                         }) { Text("ফলোয়ার") }
                     }
@@ -74,14 +97,16 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
                         TextButton(contentPadding = PaddingValues(0.dp), onClick = {
                             val auth = token
                             if (auth == null) onLogin() else scope.launch {
-                                peopleTitle = "যাদের ফলো করছেন"
-                                peopleLoading = true
-                                peopleDialog = true
-                                people = SocialFollowRepository.people(auth, profileId, false).getOrNull().orEmpty()
-                                peopleLoading = false
+                                scope.launch { loadPeople(false) }
                             }
                         }) { Text("ফলো করছেন") }
                     }
+                }
+            }
+            if (statsError.isNotBlank()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(statsError, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    TextButton(enabled = !statsLoading, onClick = { scope.launch { refresh() } }) { Text(if (statsLoading) "লোড হচ্ছে…" else "আবার চেষ্টা") }
                 }
             }
             if (!self) {
@@ -122,7 +147,10 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (peopleLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else if (people.isEmpty()) Text("এখনো কাউকে পাওয়া যায়নি।")
+                    else if (peopleError.isNotBlank()) {
+                        Text(peopleError, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { scope.launch { loadPeople(showingFollowers) } }) { Text("আবার চেষ্টা করুন") }
+                    } else if (people.isEmpty()) Text("এখনো কাউকে পাওয়া যায়নি।")
                     else people.forEach { person ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -159,7 +187,7 @@ private object SocialFollowRepository {
         }
     }
 
-    private suspend fun exactCount(filter: String): Int = withContext(Dispatchers.IO) {
+    private suspend fun exactCount(filter: String): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val conn = (java.net.URL(
                 BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/profile_follows?select=follower_id&$filter"
@@ -172,14 +200,15 @@ private object SocialFollowRepository {
                 conn.setRequestProperty("Prefer", "count=exact")
                 conn.setRequestProperty("Range", "0-0")
                 val code = conn.responseCode
-                if (code !in 200..299) error("ফলো সংখ্যা লোড হয়নি")
-                conn.getHeaderField("Content-Range")
-                    ?.substringAfterLast("/")
-                    ?.toIntOrNull() ?: 0
+                if (code !in 200..299) error("ফলো সংখ্যা লোড হয়নি (HTTP $code)")
+                val contentRange = conn.getHeaderField("Content-Range")
+                    ?: error("ফলো সংখ্যার তথ্য পাওয়া যায়নি")
+                contentRange.substringAfterLast("/")
+                    .toIntOrNull() ?: error("ফলো সংখ্যার তথ্য সঠিক নয়")
             } finally {
                 conn.disconnect()
             }
-        }.getOrDefault(0)
+        }
     }
 
     suspend fun people(token: String, profileId: String, showFollowers: Boolean): Result<List<Person>> = withContext(Dispatchers.IO) {
@@ -203,11 +232,11 @@ private object SocialFollowRepository {
         }
     }
 
-    suspend fun stats(profileId: String): Pair<Int, Int> {
+    suspend fun stats(profileId: String): Result<Pair<Int, Int>> {
         val encoded = java.net.URLEncoder.encode(profileId, "UTF-8")
-        val followers = exactCount("followed_id=eq.$encoded")
-        val following = exactCount("follower_id=eq.$encoded")
-        return followers to following
+        val followers = exactCount("followed_id=eq.$encoded").getOrThrow()
+        val following = exactCount("follower_id=eq.$encoded").getOrThrow()
+        return Result.success(followers to following)
     }
 
     suspend fun isFollowing(token: String, viewerId: String, profileId: String): Boolean = withContext(Dispatchers.IO) {
