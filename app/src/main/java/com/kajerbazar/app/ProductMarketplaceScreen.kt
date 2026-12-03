@@ -24,13 +24,15 @@ fun ProductMarketplaceScreen(
     token: String?,
     userId: String?,
     onLogin: () -> Unit,
-    onOpenSeller: (String) -> Unit = {}
+    onOpenSeller: (String) -> Unit = {},
+    onMessageSeller: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var products by remember { mutableStateOf<List<MarketplaceProductRepository.Product>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var showForm by remember { mutableStateOf(false) }
+    var selectedProduct by remember { mutableStateOf<MarketplaceProductRepository.Product?>(null) }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("অন্যান্য") }
@@ -225,8 +227,64 @@ fun ProductMarketplaceScreen(
                         Text("বিক্রেতা: ${product.sellerName}", translate = true, style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { onOpenSeller(product.sellerId) }) { Text("প্রোফাইল দেখুন") }
                     }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { selectedProduct = product }, modifier = Modifier.weight(1f)) {
+                            Text("বিস্তারিত দেখুন")
+                        }
+                        Button(
+                            onClick = {
+                                if (token.isNullOrBlank() || userId.isNullOrBlank()) onLogin()
+                                else if (product.sellerId != userId) onMessageSeller(product.sellerId)
+                                else status = "এটি আপনার নিজের প্রকাশিত পণ্য।"
+                            },
+                            enabled = product.sellerId != userId,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (product.sellerId == userId) "আপনার পণ্য" else "মেসেজ করুন") }
+                    }
                 }
             }
         }
+    }
+    selectedProduct?.let { product ->
+        AlertDialog(
+            onDismissRequest = { selectedProduct = null },
+            title = { Text(product.title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (product.imageUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = product.imageUrl,
+                            contentDescription = product.title,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                        )
+                    }
+                    Text("৳${product.pricePaisa / 100}", style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("বিভাগ: ${product.category}")
+                    Text("অবস্থান: ${product.district}${if (product.upazila.isNotBlank()) ", ${product.upazila}" else ""}")
+                    Text("বিক্রেতা: ${product.sellerName}", fontWeight = FontWeight.SemiBold)
+                    if (product.description.isNotBlank()) Text(product.description)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    selectedProduct = null
+                    onOpenSeller(product.sellerId)
+                }) { Text("বিক্রেতার প্রোফাইল") }
+            },
+            dismissButton = {
+                Row {
+                    if (product.sellerId != userId) {
+                        TextButton(onClick = {
+                            selectedProduct = null
+                            if (token.isNullOrBlank() || userId.isNullOrBlank()) onLogin()
+                            else onMessageSeller(product.sellerId)
+                        }) { Text("মেসেজ করুন") }
+                    }
+                    TextButton(onClick = { selectedProduct = null }) { Text("বন্ধ") }
+                }
+            }
+        )
     }
 }

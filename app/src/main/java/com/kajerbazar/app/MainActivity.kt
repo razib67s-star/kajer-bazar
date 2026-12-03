@@ -384,6 +384,7 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var selectedPage by remember { mutableStateOf("home") }
     var viewedProfileId by remember { mutableStateOf<String?>(null) }
+    var pendingMessageUserId by remember { mutableStateOf<String?>(null) }
     val mainListState = androidx.compose.foundation.lazy.rememberLazyListState()
     BackHandler(enabled = drawerState.isOpen || showAppSettings || selectedPage != "home") {
         when {
@@ -751,7 +752,12 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                         token = accessToken,
                         userId = userId,
                         onLogin = { showLogin = true },
-                        onOpenSeller = { viewedProfileId = it; selectedPage = "publicProfile"; scope.launch { mainListState.animateScrollToItem(0) } }
+                        onOpenSeller = { viewedProfileId = it; selectedPage = "publicProfile"; scope.launch { mainListState.animateScrollToItem(0) } },
+                        onMessageSeller = {
+                            pendingMessageUserId = it
+                            selectedPage = "messages"
+                            scope.launch { mainListState.animateScrollToItem(0) }
+                        }
                     )
                 }
                 if (selectedPage == "workers") item {
@@ -775,7 +781,12 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     )
                 }
                 if (selectedPage == "messages") item {
-                    MessagesScreen(token = accessToken, userId = userId, onLogin = { showLogin = true })
+                    MessagesScreen(
+                        token = accessToken,
+                        userId = userId,
+                        onLogin = { showLogin = true },
+                        initialRecipientId = pendingMessageUserId
+                    )
                 }
                 if (selectedPage == "media") item {
                     MediaHubScreen(token = accessToken, userId = userId, onLogin = { showLogin = true },

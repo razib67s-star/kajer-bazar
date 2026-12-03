@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 @Composable
-fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
+fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit, initialRecipientId: String? = null) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var people by remember { mutableStateOf<List<MessageRepository.Person>>(emptyList()) }
@@ -125,6 +125,17 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit) {
 
     LaunchedEffect(token, userId) {
         if (token != null && userId != null) refreshInbox()
+    }
+
+    LaunchedEffect(initialRecipientId, people) {
+        val recipientId = initialRecipientId
+        if (!recipientId.isNullOrBlank()) {
+            val recipient = people.firstOrNull { it.id == recipientId }
+            if (recipient != null && selectedPerson?.id != recipient.id) {
+                selectedPerson = recipient
+                refreshThread(recipient)
+            }
+        }
     }
 
     LaunchedEffect(selectedPerson?.id, token, userId) {
