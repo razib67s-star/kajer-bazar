@@ -83,7 +83,7 @@ fun ProductMarketplaceScreen(
     fun refresh() {
         scope.launch {
             loading = true
-            val result = MarketplaceProductRepository.list(token)
+            val result = MarketplaceProductRepository.list(token, userId)
             if (result.isSuccess) {
                 products = result.getOrThrow()
                 status = "বাংলাদেশের প্রকাশিত পণ্য"
@@ -264,6 +264,54 @@ fun ProductMarketplaceScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("বিক্রেতা: ${product.sellerName}", translate = true, style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { onOpenSeller(product.sellerId) }) { Text("প্রোফাইল দেখুন") }
+                    }
+                    if (product.sellerId == userId) {
+                        Text(
+                            when (product.status) {
+                                "sold" -> "অবস্থা: বিক্রি হয়েছে"
+                                "hidden" -> "অবস্থা: লুকানো"
+                                else -> "অবস্থা: বিক্রির জন্য প্রকাশিত"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                enabled = !saving && product.status != "sold",
+                                onClick = {
+                                    val auth = token
+                                    val owner = userId
+                                    if (auth.isNullOrBlank() || owner.isNullOrBlank()) onLogin()
+                                    else scope.launch {
+                                        saving = true
+                                        val result = MarketplaceProductRepository.updateStatus(auth, owner, product.id, "sold")
+                                        saving = false
+                                        status = if (result.isSuccess) "পণ্যটি বিক্রি হয়েছে হিসেবে চিহ্নিত করা হয়েছে।" else result.exceptionOrNull()?.message ?: "অবস্থা পরিবর্তন হয়নি।"
+                                        if (result.isSuccess) refresh()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("বিক্রি হয়েছে") }
+                            OutlinedButton(
+                                enabled = !saving && product.status != "hidden",
+                                onClick = {
+                                    val auth = token
+                                    val owner = userId
+                                    val target = if (product.status == "hidden") "published" else "hidden"
+                                    if (auth.isNullOrBlank() || owner.isNullOrBlank()) onLogin()
+                                    else scope.launch {
+                                        saving = true
+                                        val result = MarketplaceProductRepository.updateStatus(auth, owner, product.id, target)
+                                        saving = false
+                                        status = if (result.isSuccess) {
+                                            if (target == "hidden") "পণ্যটি বাজার থেকে লুকানো হয়েছে।" else "পণ্যটি আবার প্রকাশ করা হয়েছে।"
+                                        } else result.exceptionOrNull()?.message ?: "অবস্থা পরিবর্তন হয়নি।"
+                                        if (result.isSuccess) refresh()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text(if (product.status == "hidden") "আবার প্রকাশ" else "লুকান") }
+                        }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { selectedProduct = product }, modifier = Modifier.weight(1f)) {
