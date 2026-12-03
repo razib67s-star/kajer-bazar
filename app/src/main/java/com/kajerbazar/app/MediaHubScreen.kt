@@ -58,6 +58,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     var feedSearch by remember { mutableStateOf("") }
     var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var selectedVideoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var activePreviewUri by remember { mutableStateOf<Uri?>(null) }
     var videoUploadProgress by remember { mutableStateOf(0f) }
 
     fun refresh() {
@@ -134,6 +135,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         val uri = pendingVideoUri
         pendingVideoUri = null
         if (saved && uri != null) {
+            activePreviewUri = null
             selectedVideoUris = listOf(uri)
             status = "ভিডিও প্রস্তুত। ক্যাপশন ও দর্শক নির্বাচন করে পোস্ট করুন।"
         }
@@ -142,6 +144,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         if (uris.isNotEmpty()) {
             if (uris.size > 10) status = "এক পোস্টে সর্বোচ্চ ১০টি ভিডিও নির্বাচন করুন।"
             else {
+                activePreviewUri = null
                 selectedVideoUris = uris
                 status = "${uris.size}টি ভিডিও যোগ করা হয়েছে। এখন ক্যাপশন লিখে পোস্ট করুন।"
             }
@@ -232,27 +235,41 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("ভিডিও ${index + 1}", style = MaterialTheme.typography.labelMedium)
-                                    AndroidView(
-                                        factory = { viewContext ->
-                                            VideoView(viewContext).apply {
-                                                setVideoURI(uri)
-                                                val controls = MediaController(viewContext)
-                                                controls.setAnchorView(this)
-                                                setMediaController(controls)
-                                                setOnPreparedListener { mediaPlayer ->
-                                                    mediaPlayer.isLooping = false
-                                                    pause()
+                                    if (activePreviewUri == uri) {
+                                        AndroidView(
+                                            factory = { viewContext ->
+                                                VideoView(viewContext).apply {
+                                                    setVideoURI(uri)
+                                                    val controls = MediaController(viewContext)
+                                                    controls.setAnchorView(this)
+                                                    setMediaController(controls)
+                                                    setOnPreparedListener { mediaPlayer ->
+                                                        mediaPlayer.isLooping = false
+                                                        pause()
+                                                    }
                                                 }
+                                            },
+                                            modifier = Modifier.fillMaxWidth().height(190.dp),
+                                            onRelease = { view ->
+                                                view.stopPlayback()
+                                                view.setMediaController(null)
                                             }
-                                        },
-                                        modifier = Modifier.fillMaxWidth().height(190.dp),
-                                        onRelease = { view ->
-                                            view.stopPlayback()
-                                            view.setMediaController(null)
-                                        }
-                                    )
+                                        )
+                                    } else {
+                                        OutlinedButton(
+                                            enabled = !busy,
+                                            onClick = { activePreviewUri = uri },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("▶ এই ভিডিওর প্রিভিউ দেখুন") }
+                                    }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        if (activePreviewUri == uri) {
+                                            TextButton(enabled = !busy, onClick = { activePreviewUri = null }) {
+                                                Text("প্রিভিউ বন্ধ করুন")
+                                            }
+                                        }
                                         TextButton(enabled = !busy, onClick = {
+                                            if (activePreviewUri == uri) activePreviewUri = null
                                             selectedVideoUris = selectedVideoUris.filterIndexed { i, _ -> i != index }
                                         }) { Text("এই ভিডিওটি বাদ দিন") }
                                     }
