@@ -58,6 +58,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     var feedSearch by remember { mutableStateOf("") }
     var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var selectedVideoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var videoUploadProgress by remember { mutableStateOf(0f) }
 
     fun refresh() {
         scope.launch {
@@ -293,6 +294,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         val uid = userId
                         if (auth == null || uid == null) onLogin() else scope.launch {
                             busy = true
+                            videoUploadProgress = 0f
                             var postSuccessMessage = ""
                             var partialVideoBatch = false
                             var uploadedVideoCount = 0
@@ -316,19 +318,32 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                 if (errorText != null) Result.failure(IllegalArgumentException(errorText))
                                 else MediaRepository.uploadImages(auth, uid, selected, caption, postVisibility)
                             } else if (selectedVideoUris.isNotEmpty()) {
-                                status = "ভিডিও ও ক্যাপশন আপলোড হচ্ছে…"
+                                val totalVideos = selectedVideoUris.size
+                                status = "ভিডিও যাচাই ও আপলোড প্রস্তুত হচ্ছে…"
                                 var failure: Throwable? = null
-                                for (uri in selectedVideoUris) {
-                                    val mime = context.contentResolver.getType(uri).orEmpty()
+                                for ((videoIndex, uri) in selectedVideoUris.withIndex()) {
+                                    status = "ভিডিও ${videoIndex + 1}/$totalVideos আপলোড হচ্ছে…"
+                                    val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
+                                    if (mime !in setOf("video/mp4", "video/quicktime", "video/3gpp", "video/webm")) {
+                                        failure = IllegalArgumentException("ভিডিও ফরম্যাট সমর্থিত নয়। MP4, MOV, 3GP বা WEBM ব্যবহার করুন।")
+                                        break
+                                    }
                                     val bytes = withContext(Dispatchers.IO) {
                                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                                     }
-                                    if (!mime.startsWith("video/") || bytes == null) {
+                                    if (bytes == null || bytes.isEmpty()) {
                                         failure = IllegalArgumentException("নির্বাচিত ভিডিও পড়া যায়নি। আবার নির্বাচন করুন।")
                                         break
                                     }
+                                    if (bytes.size > 50 * 1024 * 1024) {
+                                        failure = IllegalArgumentException("প্রতিটি ভিডিও সর্বোচ্চ ৫০ MB হতে হবে।")
+                                        break
+                                    }
                                     val videoResult = MediaRepository.upload(auth, uid, bytes, mime, caption, postVisibility)
-                                    if (videoResult.isSuccess) uploadedVideoCount++ else {
+                                    if (videoResult.isSuccess) {
+                                        uploadedVideoCount++
+                                        videoUploadProgress = uploadedVideoCount.toFloat() / totalVideos
+                                    } else {
                                         failure = videoResult.exceptionOrNull()
                                         break
                                     }
@@ -396,6 +411,11 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy && selectedVideoUris.isNotEmpty()) {
+            Text("ভিডিও আপলোডের অগ্রগতি: ${(videoUploadProgress * 100).toInt()}% সম্পন্ন",
+                style = MaterialTheme.typography.labelSmall)
+            LinearProgressIndicator(progress = videoUploadProgress, modifier = Modifier.fillMaxWidth())
+        }
         Text(status, style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (entries.isNotEmpty()) {
