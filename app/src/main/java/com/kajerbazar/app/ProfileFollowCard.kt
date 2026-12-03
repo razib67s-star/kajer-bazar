@@ -1,6 +1,7 @@
 package com.kajerbazar.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -12,7 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onLogin: () -> Unit) {
+fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onLogin: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
     if (profileId.isNullOrBlank()) return
     val scope = rememberCoroutineScope()
     var followers by remember(profileId) { mutableStateOf(0) }
@@ -152,7 +153,14 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
                         TextButton(onClick = { scope.launch { loadPeople(showingFollowers) } }) { Text("আবার চেষ্টা করুন") }
                     } else if (people.isEmpty()) Text("এখনো কাউকে পাওয়া যায়নি।")
                     else people.forEach { person ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { peopleDialog = false; onOpenProfile(person.id) },
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Text(person.name.take(1), modifier = Modifier.padding(10.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            }
                             Column(Modifier.weight(1f)) {
                                 Text(person.name, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                 val location = listOf(person.district, person.upazila).filter { it.isNotBlank() }.joinToString(", ")
