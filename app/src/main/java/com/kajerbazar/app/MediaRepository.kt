@@ -70,16 +70,38 @@ object MediaRepository {
         return path
     }
 
+    /**
+     * Best-effort rollback for objects uploaded before their post row was created.
+     * This prevents failed publishes from leaving unreachable files in Storage.
+     */
+    private fun cleanupUploadedObjects(token: String, paths: List<String>) {
+        if (paths.isEmpty()) return
+        val (status, response) = request(
+            "/storage/v1/object/community-media", token, "DELETE",
+            JSONObject().put("prefixes", JSONArray(paths))
+        )
+        if (status !in 200..299) {
+            error("অস্থায়ী মিডিয়া ফাইল পরিষ্কার হয়নি ($status): $response")
+        }
+    }
+
     suspend fun upload(token: String, userId: String, bytes: ByteArray, mime: String, caption: String, visibility: String = "public"): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val path = uploadObject(token, userId, bytes, mime)
-                val post = JSONObject().put("user_id", userId)
-                    .put("media_type", if (mime.startsWith("video/")) "video" else "image")
-                    .put("storage_path", path).put("media_urls", JSONArray().put(path))
-                    .put("caption", caption.take(500)).put("visibility", visibility)
-                val (status, response) = request("/rest/v1/media_posts", token, "POST", post)
-                if (status !in 200..299) error("পোস্ট প্রকাশ হয়নি ($status): $response")
+                val uploadedPaths = mutableListOf<String>()
+                try {
+                    val path = uploadObject(token, userId, bytes, mime)
+                    uploadedPaths += path
+                    val post = JSONObject().put("user_id", userId)
+                        .put("media_type", if (mime.startsWith("video/")) "video" else "image")
+                        .put("storage_path", path).put("media_urls", JSONArray().put(path))
+                        .put("caption", caption.take(500)).put("visibility", visibility)
+                    val (status, response) = request("/rest/v1/media_posts", token, "POST", post)
+                    if (status !in 200..299) error("পোস্ট প্রকাশ হয়নি ($status): $response")
+                } catch (error: Throwable) {
+                    runCatching { cleanupUploadedObjects(token, uploadedPaths) }
+                    throw error
+                }
             }
         }
 
@@ -88,13 +110,21 @@ object MediaRepository {
             runCatching {
                 require(images.isNotEmpty() && images.size <= 10) { "এক পোস্টে ১ থেকে ১০টি ছবি নির্বাচন করুন।" }
                 require(images.all { it.second.startsWith("image/") }) { "শুধু ছবি নির্বাচন করুন।" }
-                val paths = images.map { (bytes, mime) -> uploadObject(token, userId, bytes, mime) }
-                val urls = JSONArray().apply { paths.forEach { put(it) } }
-                val post = JSONObject().put("user_id", userId).put("media_type", "image")
-                    .put("storage_path", paths.first()).put("media_urls", urls)
-                    .put("caption", caption.take(500)).put("visibility", visibility)
-                val (status, response) = request("/rest/v1/media_posts", token, "POST", post)
-                if (status !in 200..299) error("ছবির অ্যালবাম প্রকাশ হয়নি ($status): $response")
+                val uploadedPaths = mutableListOf<String>()
+                try {
+                    images.forEach { (bytes, mime) ->
+                        uploadedPaths += uploadObject(token, userId, bytes, mime)
+                    }
+                    val urls = JSONArray().apply { uploadedPaths.forEach { put(it) } }
+                    val post = JSONObject().put("user_id", userId).put("media_type", "image")
+                        .put("storage_path", uploadedPaths.first()).put("media_urls", urls)
+                        .put("caption", caption.take(500)).put("visibility", visibility)
+                    val (status, response) = request("/rest/v1/media_posts", token, "POST", post)
+                    if (status !in 200..299) error("ছবির অ্যালবাম প্রকাশ হয়নি ($status): $response")
+                } catch (error: Throwable) {
+                    runCatching { cleanupUploadedObjects(token, uploadedPaths) }
+                    throw error
+                }
             }
         }
 
