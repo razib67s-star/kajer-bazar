@@ -46,6 +46,7 @@ fun ProductMarketplaceScreen(
     var selectedCategory by remember { mutableStateOf("সব") }
     var districtFilter by remember { mutableStateOf("") }
     var productImagePath by remember { mutableStateOf("") }
+    var editingImageUrl by remember { mutableStateOf("") }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     val appContext = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -111,8 +112,13 @@ fun ProductMarketplaceScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("নতুন পণ্য প্রকাশ", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(if (selectedImageUri != null) "ছবি পরিবর্তন করুন" else "＋ পণ্যের ছবি যোগ করুন (ঐচ্ছিক)") }
-                    selectedImageUri?.let { picked -> AsyncImage(model = picked, contentDescription = "নির্বাচিত পণ্যের ছবি", modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp))) }
+                    OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(if (selectedImageUri != null || editingImageUrl.isNotBlank()) "নতুন ছবি নির্বাচন করুন" else "＋ পণ্যের ছবি যোগ করুন (ঐচ্ছিক)") }
+                    if (selectedImageUri != null) {
+                        AsyncImage(model = selectedImageUri, contentDescription = "নতুন নির্বাচিত পণ্যের ছবি", modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp)))
+                    } else if (editingImageUrl.isNotBlank()) {
+                        AsyncImage(model = editingImageUrl, contentDescription = "বর্তমান পণ্যের ছবি", modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp)))
+                        Text("এটি বর্তমান ছবি। নতুন ছবি নির্বাচন করলে এটি বদলে যাবে।", style = MaterialTheme.typography.bodySmall)
+                    }
                     OutlinedTextField(title, { title = it.take(100) }, modifier = Modifier.fillMaxWidth(),
                         label = { Text("পণ্যের নাম") }, singleLine = true)
                     OutlinedTextField(description, { description = it.take(2000) }, modifier = Modifier.fillMaxWidth(),
@@ -283,6 +289,7 @@ fun ProductMarketplaceScreen(
                         TextButton(onClick = {
                             editingProductId = product.id
                             title = product.title
+                            editingImageUrl = product.imageUrl
                             description = product.description
                             category = product.category
                             price = (product.pricePaisa / 100).toString()
