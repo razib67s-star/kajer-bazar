@@ -245,7 +245,11 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                                 }
                                             }
                                         },
-                                        modifier = Modifier.fillMaxWidth().height(190.dp)
+                                        modifier = Modifier.fillMaxWidth().height(190.dp),
+                                        onRelease = { view ->
+                                            view.stopPlayback()
+                                            view.setMediaController(null)
+                                        }
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         TextButton(enabled = !busy, onClick = {
