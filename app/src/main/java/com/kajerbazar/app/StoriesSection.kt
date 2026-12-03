@@ -361,11 +361,13 @@ fun StoriesSection(token: String?, userId: String?, onLogin: () -> Unit) {
                     }) { Text("বন্ধ করুন") }
                 }
             },
-            dismissButton = if (confirmDelete) ({
-                TextButton(enabled = !deleteBusy, onClick = { confirmDelete = false }) {
-                    Text("ফিরে যান")
+            dismissButton = {
+                if (confirmDelete) {
+                    TextButton(enabled = !deleteBusy, onClick = { confirmDelete = false }) {
+                        Text("ফিরে যান")
+                    }
                 }
-            }) else null
+            }
         )
     }
 }
