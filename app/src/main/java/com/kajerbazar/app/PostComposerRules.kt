@@ -16,4 +16,7 @@ object PostComposerRules {
         val hasContent = caption.trim().isNotEmpty() || hasImages || hasVideos
         return visibility in allowedVisibilities && hasContent && caption.length <= 500
     }
+
+    fun <T> remainingAfterSuccessfulUploads(items: List<T>, uploadedCount: Int): List<T> =
+        items.drop(uploadedCount.coerceIn(0, items.size))
 }

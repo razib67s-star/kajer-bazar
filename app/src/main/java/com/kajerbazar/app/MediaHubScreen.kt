@@ -294,6 +294,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         if (auth == null || uid == null) onLogin() else scope.launch {
                             busy = true
                             var postSuccessMessage = ""
+                            var partialVideoBatch = false
                             val result = if (selectedImageUris.isNotEmpty()) {
                                 status = "ছবিগুলো আপলোড হচ্ছে…"
                                 val selected = mutableListOf<Pair<ByteArray, String>>()
@@ -333,7 +334,8 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                     }
                                 }
                                 if (uploaded > 0) {
-                                    postSuccessMessage = if (failure == null) "${uploaded}টি ভিডিও ক্যাপশনসহ পোস্ট হয়েছে।" else "${uploaded}টি ভিডিও পোস্ট হয়েছে; পরের ভিডিওটি আপলোড হয়নি।"
+                                    partialVideoBatch = failure != null
+                                    postSuccessMessage = if (failure == null) "${uploaded}টি ভিডিও ক্যাপশনসহ পোস্ট হয়েছে।" else "${uploaded}টি ভিডিও পোস্ট হয়েছে; বাকি ভিডিওগুলো আবার পোস্ট করতে পারবেন।"
                                     Result.success(Unit)
                                 } else Result.failure(failure ?: IllegalStateException("ভিডিও পোস্ট করা যায়নি।"))
                             } else MediaRepository.publishText(auth, uid, caption, postVisibility)
@@ -341,10 +343,14 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                             if (result.isSuccess) {
                                 val hadImages = selectedImageUris.isNotEmpty()
                                 val hadVideos = selectedVideoUris.isNotEmpty()
-                                caption = ""
-                                postVisibility = ""
-                                selectedImageUris = emptyList()
-                                selectedVideoUris = emptyList()
+                                if (partialVideoBatch) {
+                                    selectedVideoUris = PostComposerRules.remainingAfterSuccessfulUploads(selectedVideoUris, postSuccessMessage.substringBefore("টি").toIntOrNull() ?: 0)
+                                } else {
+                                    caption = ""
+                                    postVisibility = ""
+                                    selectedImageUris = emptyList()
+                                    selectedVideoUris = emptyList()
+                                }
                                 status = when {
                                     postSuccessMessage.isNotBlank() -> postSuccessMessage
                                     hadImages -> "ছবি ও ক্যাপশন পোস্ট হয়েছে।"

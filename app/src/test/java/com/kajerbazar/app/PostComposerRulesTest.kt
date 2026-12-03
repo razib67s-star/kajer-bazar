@@ -1,5 +1,6 @@
 package com.kajerbazar.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,5 +26,20 @@ class PostComposerRulesTest {
     @Test fun rejectsCaptionLongerThanFiveHundredCharacters() {
         assertFalse(PostComposerRules.canPublish("ক".repeat(501), false, false, "public"))
         assertTrue(PostComposerRules.canPublish("ক".repeat(500), false, false, "public"))
+    }
+
+    @Test fun keepsOnlyUnuploadedVideosAfterPartialSuccess() {
+        val videos = listOf("video-1", "video-2", "video-3")
+        assertEquals(listOf("video-2", "video-3"),
+            PostComposerRules.remainingAfterSuccessfulUploads(videos, 1))
+        assertEquals(emptyList<String>(),
+            PostComposerRules.remainingAfterSuccessfulUploads(videos, 3))
+    }
+
+    @Test fun clampsUploadedCountToValidRange() {
+        val videos = listOf("video-1", "video-2")
+        assertEquals(videos, PostComposerRules.remainingAfterSuccessfulUploads(videos, -1))
+        assertEquals(emptyList<String>(),
+            PostComposerRules.remainingAfterSuccessfulUploads(videos, 99))
     }
 }
