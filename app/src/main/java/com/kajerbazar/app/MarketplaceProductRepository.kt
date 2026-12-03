@@ -105,6 +105,36 @@ object MarketplaceProductRepository {
         }
     }
 
+    suspend fun update(
+        token: String, sellerId: String, productId: String, title: String, description: String,
+        category: String, priceTaka: Long, district: String, upazila: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanTitle = title.trim()
+            require(cleanTitle.length in 2..100) { "পণ্যের নাম ২ থেকে ১০০ অক্ষরের মধ্যে লিখুন।" }
+            require(priceTaka >= 0 && priceTaka <= 100000000) { "সঠিক দাম লিখুন।" }
+            require(district.trim().isNotEmpty()) { "জেলার নাম লিখুন।" }
+            val json = JSONObject()
+                .put("title", cleanTitle)
+                .put("description", description.trim().take(2000))
+                .put("category", category.trim().ifBlank { "অন্যান্য" })
+                .put("price_paisa", priceTaka * 100)
+                .put("district", district.trim().take(80))
+                .put("upazila", upazila.trim().take(80))
+            val path = "/rest/v1/marketplace_products?id=eq.${enc(productId)}&seller_id=eq.${enc(sellerId)}"
+            val (status, body) = request(path, token, "PATCH", json)
+            if (status !in 200..299) error("পণ্যের তথ্য আপডেট হয়নি ($status): $body")
+        }
+    }
+
+    suspend fun delete(token: String, sellerId: String, productId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val path = "/rest/v1/marketplace_products?id=eq.${enc(productId)}&seller_id=eq.${enc(sellerId)}"
+            val (status, body) = request(path, token, "DELETE")
+            if (status !in 200..299) error("পণ্য মুছে ফেলা যায়নি ($status): $body")
+        }
+    }
+
     suspend fun create(
         token: String, sellerId: String, title: String, description: String,
         category: String, priceTaka: Long, district: String, upazila: String, imagePath: String = ""

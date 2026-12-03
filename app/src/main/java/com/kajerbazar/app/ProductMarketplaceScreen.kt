@@ -33,6 +33,7 @@ fun ProductMarketplaceScreen(
     var saving by remember { mutableStateOf(false) }
     var showForm by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<MarketplaceProductRepository.Product?>(null) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("অন্যান্য") }
@@ -275,6 +276,21 @@ fun ProductMarketplaceScreen(
             },
             dismissButton = {
                 Row {
+                    if (product.sellerId == userId) {
+                        TextButton(onClick = {
+                            title = product.title
+                            description = product.description
+                            category = product.category
+                            price = (product.pricePaisa / 100).toString()
+                            district = product.district
+                            upazila = product.upazila
+                            selectedImageUri = null
+                            productImagePath = ""
+                            selectedProduct = null
+                            showForm = true
+                        }) { Text("সম্পাদনা") }
+                        TextButton(onClick = { showDeleteConfirm = true }) { Text("মুছুন", color = MaterialTheme.colorScheme.error) }
+                    }
                     if (product.sellerId != userId) {
                         TextButton(onClick = {
                             selectedProduct = null
@@ -285,6 +301,31 @@ fun ProductMarketplaceScreen(
                     TextButton(onClick = { selectedProduct = null }) { Text("বন্ধ") }
                 }
             }
+        )
+    }
+    if (showDeleteConfirm) {
+        val product = selectedProduct
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("পণ্য মুছে ফেলবেন?") },
+            text = { Text("“${product?.title.orEmpty()}” বিজ্ঞাপনটি বাজার থেকে সরিয়ে দেওয়া হবে। এই কাজটি আর ফিরিয়ে নেওয়া যাবে না।") },
+            confirmButton = {
+                TextButton(enabled = !saving, onClick = {
+                    val auth = token
+                    val owner = userId
+                    if (auth.isNullOrBlank() || owner.isNullOrBlank() || product == null) onLogin()
+                    else scope.launch {
+                        saving = true
+                        val result = MarketplaceProductRepository.delete(auth, owner, product.id)
+                        saving = false
+                        showDeleteConfirm = false
+                        selectedProduct = null
+                        status = if (result.isSuccess) "আপনার পণ্য মুছে ফেলা হয়েছে।" else result.exceptionOrNull()?.message ?: "পণ্য মুছে ফেলা যায়নি।"
+                        if (result.isSuccess) refresh()
+                    }
+                }) { Text(if (saving) "মুছে ফেলা হচ্ছে…" else "হ্যাঁ, মুছুন", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(enabled = !saving, onClick = { showDeleteConfirm = false }) { Text("বাতিল") } }
         )
     }
 }
