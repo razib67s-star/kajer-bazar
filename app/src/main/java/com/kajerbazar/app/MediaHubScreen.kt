@@ -111,6 +111,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         busy = false
         if (result.isSuccess) {
             caption = ""
+            postVisibility = ""
             status = "আপনার পোস্ট প্রকাশ হয়েছে।"
             refresh()
         } else status = result.exceptionOrNull()?.message ?: "আপলোড ব্যর্থ হয়েছে।"
@@ -303,6 +304,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                 val hadImages = selectedImageUris.isNotEmpty()
                                 val hadVideos = selectedVideoUris.isNotEmpty()
                                 caption = ""
+                                postVisibility = ""
                                 selectedImageUris = emptyList()
                                 selectedVideoUris = emptyList()
                                 status = when {
