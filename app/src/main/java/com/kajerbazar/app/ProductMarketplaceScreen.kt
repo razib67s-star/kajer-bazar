@@ -44,6 +44,7 @@ fun ProductMarketplaceScreen(
     var status by remember { mutableStateOf("") }
     var productSearch by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("সব") }
+    var showOnlyMyProducts by remember { mutableStateOf(false) }
     var districtFilter by remember { mutableStateOf("") }
     var productImagePath by remember { mutableStateOf("") }
     var editingImageUrl by remember { mutableStateOf("") }
@@ -173,11 +174,16 @@ fun ProductMarketplaceScreen(
             singleLine = true,
             label = { Text("জেলা দিয়ে বাছাই করুন") }
         )
-        val categories = listOf("সব") + products.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            FilterChip(
+                selected = showOnlyMyProducts,
+                onClick = { showOnlyMyProducts = !showOnlyMyProducts },
+                label = { Text("আমার পণ্য") }
+            )
+            val categories = listOf("সব") + products.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
             categories.forEach { item ->
                 FilterChip(selected = selectedCategory == item, onClick = { selectedCategory = item },
                     label = { Text(item) })
@@ -190,7 +196,8 @@ fun ProductMarketplaceScreen(
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         val filteredProducts = products.filter { product ->
-            (selectedCategory == "সব" || product.category == selectedCategory) &&
+            (!showOnlyMyProducts || (!userId.isNullOrBlank() && product.sellerId == userId)) &&
+                (selectedCategory == "সব" || product.category == selectedCategory) &&
                 (districtFilter.isBlank() || product.district.contains(districtFilter.trim(), ignoreCase = true) ||
                     product.upazila.contains(districtFilter.trim(), ignoreCase = true)) &&
                 (productSearch.isBlank() || listOf(product.title, product.description, product.category,
@@ -215,6 +222,7 @@ fun ProductMarketplaceScreen(
                             productSearch = ""
                             districtFilter = ""
                             selectedCategory = "সব"
+                            showOnlyMyProducts = false
                         }) { Text("সব পণ্য দেখুন") }
                     }
                 }
