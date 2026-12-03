@@ -112,9 +112,14 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
         if (result.isSuccess) {
             caption = ""
             postVisibility = ""
+            cameraReviewPhoto = null
+            cameraReviewCaption = ""
             status = "আপনার পোস্ট প্রকাশ হয়েছে।"
             refresh()
-        } else status = result.exceptionOrNull()?.message ?: "আপলোড ব্যর্থ হয়েছে।"
+        } else {
+            // Keep the camera preview and its caption available so the user can retry.
+            status = result.exceptionOrNull()?.message ?: "আপলোড ব্যর্থ হয়েছে।"
+        }
     }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { image ->
@@ -396,7 +401,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
 
     cameraReviewPhoto?.let { photo ->
         AlertDialog(
-            onDismissRequest = { cameraReviewPhoto = null },
+            onDismissRequest = { if (!busy) cameraReviewPhoto = null },
             title = { Text("ছবি পোস্ট করার আগে দেখুন") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -417,12 +422,11 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             },
             confirmButton = {
                 Button(enabled = !busy && postVisibility.isNotBlank(), onClick = {
-                    cameraReviewPhoto = null
                     scope.launch { publish(Uri.EMPTY, true, photo, captionOverride = cameraReviewCaption) }
                 }) { Text(if (busy) "আপলোড হচ্ছে…" else "ছবি পোস্ট করুন") }
             },
             dismissButton = {
-                TextButton(onClick = { cameraReviewPhoto = null }) { Text("আবার তুলুন / বাতিল") }
+                TextButton(enabled = !busy, onClick = { cameraReviewPhoto = null }) { Text("বাতিল") }
             }
         )
     }
