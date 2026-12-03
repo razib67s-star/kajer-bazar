@@ -76,3 +76,14 @@ GitHub Actions-এর **Build Kajer Bazar APK** workflow debug APK তৈরি 
 - Performance Advisor: ৪টি multiple permissive RLS policy warning এবং ১৩টি unused-index INFO। Unused index-গুলো ব্যবহার পরিসংখ্যান/বাস্তব query pattern যাচাই ছাড়া সরানো হয়নি। Health Advisor-এ কোনো lint পাওয়া যায়নি।
 - Firebase Messaging Service code-এ token refresh-এর পর push token re-registration এবং notification preference/permission handling আছে। বাস্তব FCM delivery, notification tap deep-link এবং token rotation এখনো ডিভাইসে যাচাই করতে হবে।
 - Blocker: SMS OTP provider credentials/configuration, Firebase delivery verification, physical Samsung A56 test এবং production release signing/নীতিমালা review। Live payment অপরিবর্তিত ও বন্ধ অবস্থায় রাখা হয়েছে।
+
+
+## সাম্প্রতিক পর্যালোচনা — ৩ ডিসেম্বর ২০২৬
+- সর্বশেষ যাচাই করা main commit: `65cd9dcaf9e8ba86555fa68f49ae5a102c0eaa64`। Worker profile wall refresh ব্যর্থ হলে আগের পোস্ট খালি তালিকা দিয়ে প্রতিস্থাপন না করে error ও retry UI দেখানোর পরিবর্তন আছে।
+- একই দিনের media composer পরিবর্তনে সমর্থিত image/video MIME type যাচাই, upload-এর আগে ভিডিওর আকার যাচাই, একবারে একটি selected video preview, view release হলে preview playback বন্ধ, partial upload failure-এর পর অবশিষ্ট ভিডিও রাখা এবং publish ব্যর্থ হলে আপলোড করা media cleanup-এর কোড আছে। এগুলো source change; ফোনে পূর্ণ end-to-end media test-এর বিকল্প নয়।
+- এই commit-এর GitHub Actions run `47088933953` সফলভাবে সম্পন্ন হয়েছে। Job-এর সব দেখানো ধাপ সফল: unit-test/build task, APK signature/package/notification component verification, Android emulator-এ APK install/launch, এবং artifact upload; final emulator-result enforcement-ও সফল।
+- Build artifact: `Kajer-Bazar-Android-APK`, প্রায় 23.1 MB; artifact expiry ২ জানুয়ারি ২০২৭। এটি debug APK, production release নয়। Run ও artifact: https://github.com/razib67s-star/kajer-bazar/actions/runs/47088933953
+- Supabase project `ACTIVE_HEALTHY`; public schema-র ৩০টি টেবিলের সবগুলোর RLS enabled। এই snapshot-এ profiles ৪, jobs ০, applications ০, media_posts ৭, media_post_likes ১২, comments ১, direct_messages ০, notifications ২০, device_push_tokens ১২ এবং media_stories ২। Row count feature correctness প্রমাণ করে না।
+- Security Advisor: ২৯টি authenticated SECURITY DEFINER function warning, public schema-তে `pg_net` extension warning এবং Leaked Password Protection disabled warning। Function authorization code-by-code review ছাড়া privilege পরিবর্তন করা হয়নি।
+- Performance Advisor: ৪টি multiple permissive RLS policy warning এবং ১২টি unused-index INFO। Unused index সরানো হয়নি। Health Advisor-এ কোনো lint পাওয়া যায়নি।
+- Blocker: বাস্তব বাংলাদেশি নম্বরে SMS OTP delivery, FCM delivery ও notification tap, দুই ব্যবহারকারীর live messaging/job-flow, এবং Samsung A56-এ camera/gallery/video/profile privacy test এখনো প্রয়োজন। Release signing, privacy/terms ও production security review-ও বাকি। Live payment অপরিবর্তিত রাখা হয়েছে।
