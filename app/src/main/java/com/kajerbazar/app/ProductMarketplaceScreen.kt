@@ -1,6 +1,7 @@
 package com.kajerbazar.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +37,9 @@ fun ProductMarketplaceScreen(
     var district by remember { mutableStateOf("") }
     var upazila by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
+    var productSearch by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("সব") }
+    var districtFilter by remember { mutableStateOf("") }
     var productImagePath by remember { mutableStateOf("") }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     val appContext = LocalContext.current
@@ -72,9 +76,12 @@ fun ProductMarketplaceScreen(
         scope.launch {
             loading = true
             val result = MarketplaceProductRepository.list(token)
-            products = result.getOrNull().orEmpty()
-            status = if (result.isFailure) result.exceptionOrNull()?.message ?: "পণ্য লোড হয়নি।"
-                else "বাংলাদেশের প্রকাশিত পণ্য"
+            if (result.isSuccess) {
+                products = result.getOrThrow()
+                status = "বাংলাদেশের প্রকাশিত পণ্য"
+            } else {
+                status = result.exceptionOrNull()?.message ?: "পণ্য লোড হয়নি।"
+            }
             loading = false
         }
     }
@@ -139,18 +146,68 @@ fun ProductMarketplaceScreen(
             }
         }
 
-        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.labelSmall)
+        OutlinedTextField(
+            value = productSearch,
+            onValueChange = { productSearch = it.take(100) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("পণ্যের নাম বা বিবরণ দিয়ে খুঁজুন") }
+        )
+        OutlinedTextField(
+            value = districtFilter,
+            onValueChange = { districtFilter = it.take(80) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("জেলা দিয়ে বাছাই করুন") }
+        )
+        val categories = listOf("সব") + products.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            categories.forEach { item ->
+                FilterChip(selected = selectedCategory == item, onClick = { selectedCategory = item },
+                    label = { Text(item) })
+            }
+        }
+        if (status.isNotBlank()) {
+            Text(status, style = MaterialTheme.typography.labelSmall,
+                color = if (status.contains("হয়নি") || status.contains("ব্যর্থ")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (products.isNotEmpty() && !loading) TextButton(onClick = { refresh() }) { Text("আবার চেষ্টা করুন") }
+        }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (!loading && products.isEmpty()) {
+        val filteredProducts = products.filter { product ->
+            (selectedCategory == "সব" || product.category == selectedCategory) &&
+                (districtFilter.isBlank() || product.district.contains(districtFilter.trim(), ignoreCase = true) ||
+                    product.upazila.contains(districtFilter.trim(), ignoreCase = true)) &&
+                (productSearch.isBlank() || listOf(product.title, product.description, product.category,
+                    product.sellerName, product.district, product.upazila)
+                    .any { it.contains(productSearch.trim(), ignoreCase = true) })
+        }
+        if (!loading && filteredProducts.isEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp)) {
-                    Text("এখনো কোনো পণ্য প্রকাশ করা হয়নি।", fontWeight = FontWeight.SemiBold)
-                    Text("প্রথম বিক্রেতা হিসেবে আপনার পণ্য প্রকাশ করতে পারেন।",
-                        style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        if (products.isEmpty()) "এখনো কোনো পণ্য প্রকাশ করা হয়নি।"
+                        else "আপনার খোঁজ বা বাছাইয়ের সঙ্গে মেলে এমন পণ্য পাওয়া যায়নি।",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        if (products.isEmpty()) "প্রথম বিক্রেতা হিসেবে আপনার পণ্য প্রকাশ করতে পারেন।"
+                        else "অন্য শব্দ, বিভাগ বা জেলা দিয়ে আবার খুঁজুন।",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (productSearch.isNotBlank() || districtFilter.isNotBlank() || selectedCategory != "সব") {
+                        TextButton(onClick = {
+                            productSearch = ""
+                            districtFilter = ""
+                            selectedCategory = "সব"
+                        }) { Text("সব পণ্য দেখুন") }
+                    }
                 }
             }
         }
-        products.forEach { product ->
+        filteredProducts.forEach { product ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (product.imageUrl.isNotBlank()) AsyncImage(model = product.imageUrl, contentDescription = product.title, modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).clip(RoundedCornerShape(12.dp)))
