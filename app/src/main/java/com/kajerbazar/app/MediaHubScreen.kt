@@ -42,7 +42,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var caption by remember { mutableStateOf("") }
-    var postVisibility by remember { mutableStateOf("public") }
+    var postVisibility by remember { mutableStateOf("") }
     var visibilityMenuExpanded by remember { mutableStateOf(false) }
     var cameraReviewPhoto by remember { mutableStateOf<Bitmap?>(null) }
     var cameraReviewCaption by remember { mutableStateOf("") }
@@ -126,7 +126,10 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     val recordVideo = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { saved ->
         val uri = pendingVideoUri
         pendingVideoUri = null
-        if (saved && uri != null) scope.launch { publish(uri, mimeOverride = "video/mp4") }
+        if (saved && uri != null) {
+            selectedVideoUris = listOf(uri)
+            status = "ভিডিও প্রস্তুত। ক্যাপশন ও দর্শক নির্বাচন করে পোস্ট করুন।"
+        }
     }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) {
@@ -200,6 +203,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("নতুন পোস্ট", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(Modifier.size(44.dp), shape = CircleShape,
@@ -210,7 +214,8 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                     }
                     OutlinedTextField(value = caption, onValueChange = { caption = it.take(500) },
                         modifier = Modifier.weight(1f), placeholder = { Text("কী ভাবছেন?") },
-                        minLines = 1, maxLines = 4)
+                        minLines = 2, maxLines = 5, label = { Text("ক্যাপশন লিখুন") },
+                        supportingText = { Text("${caption.length}/500") })
                 }
                 if (selectedVideoUris.isNotEmpty()) {
                     Text("${selectedVideoUris.size}টি ভিডিও যোগ করা হয়েছে। পোস্ট বাটনে চাপলে ক্যাপশনসহ প্রকাশ হবে।", style = MaterialTheme.typography.labelLarge)
@@ -229,9 +234,12 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                     }
                 }
                 Box {
-                    TextButton(onClick = { visibilityMenuExpanded = true }) { Text("🔒 ${postVisibilityLabel(postVisibility)} ▾") }
+                    TextButton(onClick = { visibilityMenuExpanded = true }) {
+                        Text(if (postVisibility.isBlank()) "🔒 কারা পোস্টটি দেখবে? নির্বাচন করুন ▾" else "🔒 ${postVisibilityLabel(postVisibility)} ▾")
+                    }
+                    Text("পোস্ট করার আগেই দর্শক নির্বাচন করুন।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     DropdownMenu(expanded = visibilityMenuExpanded, onDismissRequest = { visibilityMenuExpanded = false }) {
-                        listOf("public" to "সবার জন্য (Public)", "followers" to "শুধু ফলোয়ার", "only_me" to "শুধু আমি (Only Me)").forEach { (value, label) ->
+                        listOf("public" to "সবার জন্য (Public)", "followers" to "ফলোয়ারদের জন্য (Followers)", "only_me" to "শুধু আমি (Only Me)").forEach { (value, label) ->
                             DropdownMenuItem(text = { Text(label) }, onClick = { postVisibility = value; visibilityMenuExpanded = false })
                         }
                     }
@@ -306,7 +314,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                                 refresh()
                             } else status = result.exceptionOrNull()?.message ?: "পোস্ট প্রকাশ হয়নি।"
                         }
-                    }, enabled = !busy && (caption.isNotBlank() || selectedImageUris.isNotEmpty() || selectedVideoUris.isNotEmpty()), modifier = Modifier.weight(1f)) {
+                    }, enabled = !busy && postVisibility.isNotBlank() && (caption.isNotBlank() || selectedImageUris.isNotEmpty() || selectedVideoUris.isNotEmpty()), modifier = Modifier.weight(1f)) {
                         Text(if (busy) "অপেক্ষা" else "পোস্ট")
                     }
                 }
@@ -393,12 +401,20 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                     AsyncImage(model = photo, contentDescription = "তোলা ছবির preview",
                         modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp), contentScale = ContentScale.Fit)
                     OutlinedTextField(value = cameraReviewCaption, onValueChange = { cameraReviewCaption = it.take(500) },
-                        modifier = Modifier.fillMaxWidth(), label = { Text("ছবির সঙ্গে লেখা (ঐচ্ছিক)") },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("ছবির ক্যাপশন লিখুন") },
+                        supportingText = { Text("${cameraReviewCaption.length}/500") },
                         minLines = 2, maxLines = 5)
+                    Text("কারা ছবিটি দেখবে?", fontWeight = FontWeight.SemiBold)
+                    listOf("public" to "Public — সবাই", "followers" to "Followers — ফলোয়াররা", "only_me" to "Only me — শুধু আমি").forEach { (value, label) ->
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            RadioButton(selected = postVisibility == value, onClick = { postVisibility = value })
+                            Text(label, modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             },
             confirmButton = {
-                Button(enabled = !busy, onClick = {
+                Button(enabled = !busy && postVisibility.isNotBlank(), onClick = {
                     cameraReviewPhoto = null
                     scope.launch { publish(Uri.EMPTY, true, photo, captionOverride = cameraReviewCaption) }
                 }) { Text(if (busy) "আপলোড হচ্ছে…" else "ছবি পোস্ট করুন") }
