@@ -33,6 +33,7 @@ fun ProductMarketplaceScreen(
     var saving by remember { mutableStateOf(false) }
     var showForm by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<MarketplaceProductRepository.Product?>(null) }
+    var editingProductId by remember { mutableStateOf<String?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
@@ -133,7 +134,9 @@ fun ProductMarketplaceScreen(
                                 saving = true
                                 val amount = price.toLongOrNull()
                                 val result = if (amount == null) Result.failure(IllegalArgumentException("সঠিক দাম লিখুন।"))
-                                    else MarketplaceProductRepository.create(auth, uid, title, description, category, amount, district, upazila, productImagePath)
+                                    else editingProductId?.let { productId ->
+                                        MarketplaceProductRepository.update(auth, uid, productId, title, description, category, amount, district, upazila)
+                                    } ?: MarketplaceProductRepository.create(auth, uid, title, description, category, amount, district, upazila, productImagePath)
                                 saving = false
                                 if (result.isSuccess) {
                                     title = ""; description = ""; price = ""; district = ""; upazila = ""; productImagePath = ""; selectedImageUri = null
@@ -145,7 +148,7 @@ fun ProductMarketplaceScreen(
                         },
                         enabled = !saving && title.trim().length >= 2 && price.isNotBlank() && district.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (saving) "আপলোড/প্রকাশ হচ্ছে…" else "বিজ্ঞাপন প্রকাশ করুন") }
+                    ) { Text(if (saving) "সংরক্ষণ হচ্ছে…" else if (editingProductId != null) "পরিবর্তন সংরক্ষণ করুন" else "বিজ্ঞাপন প্রকাশ করুন") }
                 }
             }
         }
@@ -278,6 +281,7 @@ fun ProductMarketplaceScreen(
                 Row {
                     if (product.sellerId == userId) {
                         TextButton(onClick = {
+                            editingProductId = product.id
                             title = product.title
                             description = product.description
                             category = product.category
