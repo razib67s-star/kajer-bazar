@@ -1,10 +1,14 @@
 package com.kajerbazar.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -158,8 +162,19 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
-                            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Text(person.name.take(1), modifier = Modifier.padding(10.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            if (person.avatarUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = person.avatarUrl,
+                                    contentDescription = person.name + " প্রোফাইল ছবি",
+                                    modifier = Modifier.size(44.dp).clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                    Box(Modifier.size(44.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                        Text(person.name.take(1), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                    }
+                                }
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(person.name, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
@@ -176,7 +191,7 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
 }
 
 private object SocialFollowRepository {
-    data class Person(val id: String, val name: String, val district: String, val upazila: String)
+    data class Person(val id: String, val name: String, val district: String, val upazila: String, val avatarUrl: String)
     private fun request(path: String, token: String? = null, method: String = "GET"): Pair<Int, String> {
         val conn = (java.net.URL(BuildConfig.SUPABASE_URL.trimEnd('/') + path).openConnection() as java.net.HttpURLConnection)
         try {
@@ -235,7 +250,7 @@ private object SocialFollowRepository {
             val rows = org.json.JSONArray(directoryBody)
             val byId = (0 until rows.length()).map { rows.getJSONObject(it) }.associateBy { it.optString("id") }
             ids.mapNotNull { id -> byId[id]?.let { row ->
-                Person(id, row.optString("full_name").ifBlank { "কাজের বাজার ব্যবহারকারী" }, row.optString("district"), row.optString("upazila"))
+                Person(id, row.optString("full_name").ifBlank { "কাজের বাজার ব্যবহারকারী" }, row.optString("district"), row.optString("upazila"), row.optString("avatar_url"))
             } }
         }
     }
