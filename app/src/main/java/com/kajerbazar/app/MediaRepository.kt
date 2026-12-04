@@ -185,7 +185,7 @@ object MediaRepository {
             val row = rows.getJSONObject(i)
             val path = row.optString("path")
             val signed = row.optString("signedURL").ifBlank { row.optString("signedUrl") }
-            if (path.isBlank() || signed.isBlank() || !row.isNull("error")) continue
+            if (path.isBlank() || signed.isBlank() || row.optString("error").isNotBlank()) continue
             val url = when {
                 signed.startsWith("http://") || signed.startsWith("https://") -> signed
                 signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
