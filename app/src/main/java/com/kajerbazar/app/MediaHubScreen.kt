@@ -49,6 +49,8 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     var status by remember { mutableStateOf("সর্বশেষ আপডেট দেখুন") }
     var busy by remember { mutableStateOf(false) }
     var posts by remember { mutableStateOf<List<MediaRepository.Post>>(emptyList()) }
+    var hasMorePosts by remember { mutableStateOf(false) }
+    var loadingMorePosts by remember { mutableStateOf(false) }
     var followingPosts by remember { mutableStateOf<List<MediaRepository.Post>>(emptyList()) }
     var jobs by remember { mutableStateOf<List<MarketplaceRepository.Job>>(emptyList()) }
     var pagePosts by remember { mutableStateOf<List<CommunityPagesRepository.PagePost>>(emptyList()) }
@@ -64,7 +66,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
     fun refresh() {
         scope.launch {
             busy = true
-            val result = MediaRepository.feed(token, userId)
+            val result = MediaRepository.feed(token, userId, limit = 10)
             val jobResult = MarketplaceRepository.getPublishedJobsPublic()
             val pageResult = CommunityPagesRepository.pages(token, userId)
             val availablePages = pageResult.getOrNull().orEmpty()
@@ -76,7 +78,10 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                 token, availablePages.filter { it.followedByMe }
             )
             // Keep the last successful feed visible if a refresh request temporarily fails.
-            if (result.isSuccess) posts = result.getOrNull().orEmpty()
+            if (result.isSuccess) {
+                posts = result.getOrNull().orEmpty()
+                hasMorePosts = posts.size == 10
+            }
             if (jobResult.isSuccess) jobs = jobResult.getOrNull().orEmpty()
             if (pageFeedResult.isSuccess) pagePosts = pageFeedResult.getOrNull().orEmpty()
             if (followingResult.isSuccess) followingPosts = followingResult.getOrNull().orEmpty()
@@ -89,6 +94,23 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                 else -> "সব বিভাগের সাম্প্রতিক পোস্ট সময় অনুযায়ী সাজানো হয়েছে।"
             }
             busy = false
+        }
+    }
+
+    fun loadMorePosts() {
+        val auth = token ?: return onLogin()
+        scope.launch {
+            loadingMorePosts = true
+            val result = MediaRepository.feed(auth, userId, limit = 10, offset = posts.size)
+            if (result.isSuccess) {
+                val next = result.getOrNull().orEmpty()
+                val existingIds = posts.map { it.id }.toSet()
+                posts = posts + next.filterNot { it.id in existingIds }
+                hasMorePosts = next.size == 10
+            } else {
+                status = result.exceptionOrNull()?.message ?: "আরও পোস্ট লোড হয়নি। আবার চেষ্টা করুন।"
+            }
+            loadingMorePosts = false
         }
     }
 
@@ -493,6 +515,15 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                         }) { Text("সব পোস্ট দেখুন") }
                     }
                 }
+            }
+        }
+        if (selectedFilter != "অনুসরণ" && hasMorePosts) {
+            OutlinedButton(
+                onClick = { loadMorePosts() },
+                enabled = !loadingMorePosts && !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (loadingMorePosts) "আরও পোস্ট লোড হচ্ছে…" else "আরও পোস্ট দেখুন")
             }
         }
         // Keep entertainment separate from the Facebook-style social feed stream.
