@@ -64,30 +64,45 @@ object StoriesRepository {
             size > 200
     }
 
-    private fun signedUrl(token: String, path: String): String {
-        val cacheKey = "$token|$path"
+    private fun signedUrls(token: String, paths: List<String>): Map<String, String> {
         val now = System.currentTimeMillis()
+        val uniquePaths = paths.distinct()
+        val resolved = linkedMapOf<String, String>()
+        val missing = mutableListOf<String>()
         synchronized(signedUrlCache) {
-            signedUrlCache[cacheKey]?.let { cached ->
-                if (cached.expiresAt > now) return cached.url
-                signedUrlCache.remove(cacheKey)
+            uniquePaths.forEach { path ->
+                val key = "$token|$path"
+                val cached = signedUrlCache[key]
+                if (cached != null && cached.expiresAt > now) resolved[path] = cached.url
+                else {
+                    signedUrlCache.remove(key)
+                    missing += path
+                }
             }
         }
-        val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-        val (code, body) = request("/storage/v1/object/sign/community-media/$encoded", token, "POST",
-            JSONObject().put("expiresIn", 3600))
+        if (missing.isEmpty()) return resolved
+        val (code, body) = request(
+            "/storage/v1/object/sign/community-media", token, "POST",
+            JSONObject().put("expiresIn", 3600).put("paths", JSONArray(missing))
+        )
         if (code !in 200..299) error("স্টোরির মিডিয়া লোড হয়নি ($code): $body")
-        val signed = JSONObject(body).optString("signedURL").ifBlank { JSONObject(body).optString("signedUrl") }
-        if (signed.isBlank()) error("স্টোরির নিরাপদ লিংক পাওয়া যায়নি।")
+        val rows = JSONArray(body)
         val storageBase = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1"
-        val resolved = when {
-            signed.startsWith("http://") || signed.startsWith("https://") -> signed
-            signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
-            signed.startsWith("/") -> storageBase + signed
-            else -> "$storageBase/$signed"
-        }
-        synchronized(signedUrlCache) {
-            signedUrlCache[cacheKey] = CachedSignedUrl(resolved, now + 50 * 60 * 1000L)
+        for (i in 0 until rows.length()) {
+            val row = rows.getJSONObject(i)
+            val path = row.optString("path")
+            val signed = row.optString("signedURL").ifBlank { row.optString("signedUrl") }
+            if (path.isBlank() || signed.isBlank() || !row.isNull("error")) continue
+            val url = when {
+                signed.startsWith("http://") || signed.startsWith("https://") -> signed
+                signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
+                signed.startsWith("/") -> storageBase + signed
+                else -> "$storageBase/$signed"
+            }
+            resolved[path] = url
+            synchronized(signedUrlCache) {
+                signedUrlCache["$token|$path"] = CachedSignedUrl(url, now + 50 * 60 * 1000L)
+            }
         }
         return resolved
     }
@@ -98,11 +113,14 @@ object StoriesRepository {
             val (code, body) = request("/rest/v1/media_stories?select=id,user_id,storage_path,media_type,caption,created_at,author_name,author_avatar_url&order=created_at.desc&limit=20", token)
             if (code !in 200..299) error("স্টোরি লোড হয়নি ($code): $body")
             val rows = JSONArray(body)
-            (0 until rows.length()).map { i ->
+            val paths = (0 until rows.length()).map { rows.getJSONObject(it).getString("storage_path") }
+            val signed = signedUrls(token, paths)
+            (0 until rows.length()).mapNotNull { i ->
                 val row = rows.getJSONObject(i)
                 val path = row.getString("storage_path")
+                val url = signed[path] ?: return@mapNotNull null
                 Story(row.getString("id"), row.getString("user_id"), path, row.getString("media_type"),
-                    signedUrl(token, path), row.optString("caption"), row.optString("created_at"),
+                    url, row.optString("caption"), row.optString("created_at"),
                     row.optString("author_name", "ব্যবহারকারী"), row.optString("author_avatar_url"))
             }
         }
