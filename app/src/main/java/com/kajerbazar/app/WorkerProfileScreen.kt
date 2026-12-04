@@ -191,7 +191,7 @@ fun WorkerProfileScreen(
                         }
                     }
 
-                    ProfileFollowCard(token = token, viewerId = viewerId, profileId = profileId, onLogin = onLogin)
+                    ProfileFollowCard(token = token, viewerId = viewerId, profileId = profileId, onLogin = onLogin, onOpenProfile = onOpenProfile)
 
                     if (isOwnProfile) {
                         val profileChecks = listOf(
