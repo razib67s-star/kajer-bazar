@@ -176,7 +176,7 @@ object MediaRepository {
         return resolved
     }
 
-    suspend fun feed(token: String? = null, userId: String? = null, authorId: String? = null, authorIds: List<String>? = null): Result<List<Post>> = withContext(Dispatchers.IO) {
+    suspend fun feed(token: String? = null, userId: String? = null, authorId: String? = null, authorIds: List<String>? = null, limit: Int = 50, offset: Int = 0): Result<List<Post>> = withContext(Dispatchers.IO) {
         runCatching {
             val authorFilter = when {
                 !authorIds.isNullOrEmpty() -> "&user_id=in.(${authorIds.distinct().joinToString(",")})"
@@ -184,7 +184,7 @@ object MediaRepository {
                 !authorId.isNullOrBlank() -> "&user_id=eq.${URLEncoder.encode(authorId, "UTF-8")}"
                 else -> ""
             }
-            val (status, body) = request("/rest/v1/media_posts?select=id,user_id,media_type,storage_path,media_urls,caption,visibility,created_at,author_name,author_avatar_url,like_count,comment_count&order=created_at.desc&limit=50$authorFilter", token)
+            val (status, body) = request("/rest/v1/media_posts?select=id,user_id,media_type,storage_path,media_urls,caption,visibility,created_at,author_name,author_avatar_url,like_count,comment_count&order=created_at.desc&limit=${limit.coerceIn(1, 50)}&offset=${offset.coerceAtLeast(0)}$authorFilter", token)
             if (status !in 200..299) error("ভিডিও ফিড লোড হয়নি ($status): $body")
             val likedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) {
                 val uid = URLEncoder.encode(userId, "UTF-8")
