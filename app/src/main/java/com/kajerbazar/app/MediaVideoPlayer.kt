@@ -16,6 +16,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
 import androidx.media3.ui.PlayerView
 
 /**
@@ -23,6 +30,23 @@ import androidx.media3.ui.PlayerView
  * A player's play request pauses all other registered players immediately,
  * before waiting for playback to become active.
  */
+private object VideoPlaybackCache {
+    @Volatile private var cache: SimpleCache? = null
+
+    @Synchronized
+    fun dataSourceFactory(context: android.content.Context): CacheDataSource.Factory {
+        val appContext = context.applicationContext
+        val sharedCache = cache ?: SimpleCache(
+            File(appContext.cacheDir, "kajer_bazar_video_cache"),
+            LeastRecentlyUsedCacheEvictor(80L * 1024L * 1024L),
+            StandaloneDatabaseProvider(appContext)
+        ).also { cache = it }
+        return CacheDataSource.Factory()
+            .setCache(sharedCache)
+            .setUpstreamDataSourceFactory(DefaultDataSource.Factory(appContext))
+    }
+}
+
 private object ActiveMediaVideoPlayer {
     private val players = linkedSetOf<ExoPlayer>()
 
@@ -61,7 +85,14 @@ fun MediaVideoPlayer(videoUrl: String) {
 
     val player = remember(videoUrl, retry) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(videoUrl))
+            val mediaItem = MediaItem.Builder()
+                .setUri(videoUrl)
+                // Keep the cache key stable when a signed URL is refreshed.
+                .setCustomCacheKey(videoUrl.substringBefore("?"))
+                .build()
+            val cachedSource = DefaultMediaSourceFactory(VideoPlaybackCache.dataSourceFactory(context))
+            setMediaSourceFactory(cachedSource)
+            setMediaItem(mediaItem)
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     playbackError = true
