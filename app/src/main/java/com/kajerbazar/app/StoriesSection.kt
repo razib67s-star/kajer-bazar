@@ -58,7 +58,21 @@ object StoriesRepository {
         } finally { c.disconnect() }
     }
 
+    private data class CachedSignedUrl(val url: String, val expiresAt: Long)
+    private val signedUrlCache = object : LinkedHashMap<String, CachedSignedUrl>(128, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedSignedUrl>?): Boolean =
+            size > 200
+    }
+
     private fun signedUrl(token: String, path: String): String {
+        val cacheKey = "$token|$path"
+        val now = System.currentTimeMillis()
+        synchronized(signedUrlCache) {
+            signedUrlCache[cacheKey]?.let { cached ->
+                if (cached.expiresAt > now) return cached.url
+                signedUrlCache.remove(cacheKey)
+            }
+        }
         val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
         val (code, body) = request("/storage/v1/object/sign/community-media/$encoded", token, "POST",
             JSONObject().put("expiresIn", 3600))
@@ -66,18 +80,22 @@ object StoriesRepository {
         val signed = JSONObject(body).optString("signedURL").ifBlank { JSONObject(body).optString("signedUrl") }
         if (signed.isBlank()) error("স্টোরির নিরাপদ লিংক পাওয়া যায়নি।")
         val storageBase = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1"
-        return when {
+        val resolved = when {
             signed.startsWith("http://") || signed.startsWith("https://") -> signed
             signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
             signed.startsWith("/") -> storageBase + signed
             else -> "$storageBase/$signed"
         }
+        synchronized(signedUrlCache) {
+            signedUrlCache[cacheKey] = CachedSignedUrl(resolved, now + 50 * 60 * 1000L)
+        }
+        return resolved
     }
 
     suspend fun feed(token: String): Result<List<Story>> = withContext(Dispatchers.IO) {
         runCatching {
             // RLS enforces expires_at > database now(); do not trust the device clock.
-            val (code, body) = request("/rest/v1/media_stories?select=id,user_id,storage_path,media_type,caption,created_at,author_name,author_avatar_url&order=created_at.desc&limit=100", token)
+            val (code, body) = request("/rest/v1/media_stories?select=id,user_id,storage_path,media_type,caption,created_at,author_name,author_avatar_url&order=created_at.desc&limit=20", token)
             if (code !in 200..299) error("স্টোরি লোড হয়নি ($code): $body")
             val rows = JSONArray(body)
             (0 until rows.length()).map { i ->
@@ -219,7 +237,7 @@ fun StoriesSection(token: String?, userId: String?, onLogin: () -> Unit) {
                     }
                 }
             }
-            delay(60_000)
+            delay(5 * 60_000L)
         }
     }
 
