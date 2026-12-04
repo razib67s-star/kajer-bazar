@@ -42,7 +42,7 @@ object MessageRepository {
 
     suspend fun directory(token: String, currentUserId: String): Result<List<Person>> = withContext(Dispatchers.IO) {
         runCatching {
-            val (code, body) = request("/rest/v1/messaging_directory?select=id,full_name,role,district,upazila,avatar_url&order=full_name.asc&limit=500", token)
+            val (code, body) = request("/rest/v1/messaging_directory?select=id,full_name,role,district,upazila,avatar_url&order=full_name.asc&limit=200", token)
             if (code !in 200..299) error("ব্যবহারকারীর তালিকা পাওয়া যায়নি ($code): $body")
             val rows = JSONArray(body)
             (0 until rows.length()).map { i ->
@@ -57,7 +57,7 @@ object MessageRepository {
     suspend fun getFollowingIds(token: String, userId: String): Result<Set<String>> = withContext(Dispatchers.IO) {
         runCatching {
             val uid = URLEncoder.encode(userId, "UTF-8")
-            val (code, body) = request("/rest/v1/profile_follows?select=followed_id&follower_id=eq.$uid&order=created_at.desc&limit=500", token)
+            val (code, body) = request("/rest/v1/profile_follows?select=followed_id&follower_id=eq.$uid&order=created_at.desc&limit=200", token)
             if (code !in 200..299) error("আপনার ফলো তালিকা পাওয়া যায়নি ($code): $body")
             val rows = JSONArray(body)
             (0 until rows.length()).map { i -> rows.getJSONObject(i).getString("followed_id") }.toSet()
@@ -104,7 +104,7 @@ object MessageRepository {
     suspend fun allMessages(token: String, userId: String): Result<List<Message>> = withContext(Dispatchers.IO) {
         runCatching {
             val uid = URLEncoder.encode(userId, "UTF-8")
-            val path = "/rest/v1/direct_messages?select=id,sender_id,receiver_id,body,created_at,read_at&or=(sender_id.eq.$uid,receiver_id.eq.$uid)&order=created_at.desc&limit=1000"
+            val path = "/rest/v1/direct_messages?select=id,sender_id,receiver_id,body,created_at,read_at&or=(sender_id.eq.$uid,receiver_id.eq.$uid)&order=created_at.desc&limit=100"
             val (code, body) = request(path, token)
             if (code !in 200..299) error("ইনবক্স লোড হয়নি ($code): $body")
             val rows = JSONArray(body)
@@ -122,7 +122,7 @@ object MessageRepository {
         runCatching {
             val uid = URLEncoder.encode(userId, "UTF-8")
             val pid = URLEncoder.encode(peerId, "UTF-8")
-            val path = "/rest/v1/direct_messages?select=id,sender_id,receiver_id,body,created_at,read_at&or=(and(sender_id.eq.$uid,receiver_id.eq.$pid),and(sender_id.eq.$pid,receiver_id.eq.$uid))&order=created_at.asc&limit=500"
+            val path = "/rest/v1/direct_messages?select=id,sender_id,receiver_id,body,created_at,read_at&or=(and(sender_id.eq.$uid,receiver_id.eq.$pid),and(sender_id.eq.$pid,receiver_id.eq.$uid))&order=created_at.asc&limit=200"
             val (code, body) = request(path, token)
             if (code !in 200..299) error("কথোপকথন লোড হয়নি ($code): $body")
             val rows = JSONArray(body)
