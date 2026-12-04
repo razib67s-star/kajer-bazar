@@ -156,7 +156,7 @@ object MediaRepository {
         }
 
     private fun signedMediaUrl(token: String, path: String): String {
-        val cacheKey = "${token.hashCode()}:$path"
+        val cacheKey = "$token|$path"
         val now = System.currentTimeMillis()
         synchronized(signedUrlCache) {
             signedUrlCache[cacheKey]?.let { cached ->
