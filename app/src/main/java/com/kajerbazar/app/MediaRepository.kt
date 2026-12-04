@@ -148,7 +148,26 @@ object MediaRepository {
             }
         }
 
+    private data class CachedSignedUrl(val url: String, val expiresAtMs: Long)
+
+    // Reuse signed URLs for 50 minutes (Supabase URLs are issued for 60 minutes).
+    // The token fingerprint keeps one signed URL from leaking across account sessions.
+    private val signedUrlCache = java.util.concurrent.ConcurrentHashMap<String, CachedSignedUrl>()
+
+    private fun signedUrlCacheKey(token: String, path: String): String {
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(token.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return "$fingerprint:$path"
+    }
+
     private fun signedMediaUrl(token: String, path: String): String {
+        val cacheKey = signedUrlCacheKey(token, path)
+        val now = System.currentTimeMillis()
+        signedUrlCache[cacheKey]?.let { cached ->
+            if (cached.expiresAtMs > now) return cached.url
+            signedUrlCache.remove(cacheKey, cached)
+        }
         val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
         val (status, body) = request("/storage/v1/object/sign/community-media/$encoded", token, "POST", JSONObject().put("expiresIn", 3600))
         if (status !in 200..299) error("ছবি/ভিডিও নিরাপদভাবে লোড হয়নি ($status): $body")
@@ -156,12 +175,21 @@ object MediaRepository {
         val signed = json.optString("signedURL").ifBlank { json.optString("signedUrl") }
         if (signed.isBlank()) error("মিডিয়ার নিরাপদ লিংক পাওয়া যায়নি।")
         val storageBase = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1"
-        return when {
+        val resolved = when {
             signed.startsWith("http://") || signed.startsWith("https://") -> signed
             signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
             signed.startsWith("/") -> storageBase + signed
             else -> "$storageBase/$signed"
         }
+        signedUrlCache[cacheKey] = CachedSignedUrl(resolved, now + 50 * 60 * 1000L)
+        // Keep the in-memory cache bounded on long sessions.
+        if (signedUrlCache.size > 300) {
+            signedUrlCache.entries.removeIf { it.value.expiresAtMs <= now }
+            if (signedUrlCache.size > 300) {
+                signedUrlCache.keys.take(signedUrlCache.size - 300).forEach(signedUrlCache::remove)
+            }
+        }
+        return resolved
     }
 
     suspend fun feed(token: String? = null, userId: String? = null, authorId: String? = null, authorIds: List<String>? = null): Result<List<Post>> = withContext(Dispatchers.IO) {
