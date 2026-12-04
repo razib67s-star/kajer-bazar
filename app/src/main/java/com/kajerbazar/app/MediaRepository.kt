@@ -8,8 +8,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 object MediaRepository {
+    private data class CachedSignedUrl(val url: String, val expiresAtMs: Long)
+    private val signedUrlCache = ConcurrentHashMap<String, CachedSignedUrl>()
+
     data class Post(val id: String, val userId: String, val mediaType: String, val url: String,
         val mediaUrls: List<String>, val caption: String, val createdAt: String, val authorName: String, val authorAvatarUrl: String,
         val likeCount: Long, val commentCount: Long, val likedByMe: Boolean, val visibility: String, val savedByMe: Boolean = false, val mediaLoadError: String? = null)
@@ -149,6 +153,11 @@ object MediaRepository {
         }
 
     private fun signedMediaUrl(token: String, path: String): String {
+        val now = System.currentTimeMillis()
+        signedUrlCache[path]?.let { cached ->
+            if (cached.expiresAtMs > now) return cached.url
+            signedUrlCache.remove(path, cached)
+        }
         val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
         val (status, body) = request("/storage/v1/object/sign/community-media/$encoded", token, "POST", JSONObject().put("expiresIn", 3600))
         if (status !in 200..299) error("ছবি/ভিডিও নিরাপদভাবে লোড হয়নি ($status): $body")
@@ -156,12 +165,15 @@ object MediaRepository {
         val signed = json.optString("signedURL").ifBlank { json.optString("signedUrl") }
         if (signed.isBlank()) error("মিডিয়ার নিরাপদ লিংক পাওয়া যায়নি।")
         val storageBase = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1"
-        return when {
+        val resolved = when {
             signed.startsWith("http://") || signed.startsWith("https://") -> signed
             signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
             signed.startsWith("/") -> storageBase + signed
             else -> "$storageBase/$signed"
         }
+        // Signed URLs last one hour. Reuse for 50 minutes to avoid repeated signing requests.
+        signedUrlCache[path] = CachedSignedUrl(resolved, now + 50 * 60 * 1000L)
+        return resolved
     }
 
     suspend fun feed(token: String? = null, userId: String? = null, authorId: String? = null, authorIds: List<String>? = null): Result<List<Post>> = withContext(Dispatchers.IO) {
@@ -193,7 +205,7 @@ object MediaRepository {
             val rows = JSONArray(body)
             (0 until rows.length()).map { i ->
                 val row = rows.getJSONObject(i)
-                val rawPath = row.optString("storage_path")
+                val rawPath = row.optString("storage_path").takeUnless { it.isBlank() || it == "null" }.orEmpty()
                 val rawUrls = row.optJSONArray("media_urls") ?: JSONArray()
                 val paths = (0 until rawUrls.length()).map { rawUrls.optString(it) }.filter { it.isNotBlank() }
                     .ifEmpty { listOf(rawPath).filter { it.isNotBlank() } }
