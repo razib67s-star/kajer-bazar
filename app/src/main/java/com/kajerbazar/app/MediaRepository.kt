@@ -16,6 +16,13 @@ object MediaRepository {
     data class Comment(val id: String, val postId: String, val userId: String, val body: String,
         val createdAt: String, val authorName: String, val authorAvatarUrl: String)
 
+    // Reuse signed Storage links for 50 minutes (they expire after 60 minutes).
+    private data class CachedSignedUrl(val url: String, val expiresAt: Long)
+    private val signedUrlCache = object : LinkedHashMap<String, CachedSignedUrl>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedSignedUrl>?): Boolean =
+            size > 300
+    }
+
     private fun connection(path: String, token: String?): HttpURLConnection =
         (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000
@@ -148,21 +155,51 @@ object MediaRepository {
             }
         }
 
-    private fun signedMediaUrl(token: String, path: String): String {
-        val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-        val (status, body) = request("/storage/v1/object/sign/community-media/$encoded", token, "POST", JSONObject().put("expiresIn", 3600))
-        if (status !in 200..299) error("ছবি/ভিডিও নিরাপদভাবে লোড হয়নি ($status): $body")
-        val json = JSONObject(body)
-        val signed = json.optString("signedURL").ifBlank { json.optString("signedUrl") }
-        if (signed.isBlank()) error("মিডিয়ার নিরাপদ লিংক পাওয়া যায়নি।")
-        val storageBase = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1"
-        return when {
-            signed.startsWith("http://") || signed.startsWith("https://") -> signed
-            signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
-            signed.startsWith("/") -> storageBase + signed
-            else -> "$storageBase/$signed"
+    private fun signedMediaUrls(token: String, paths: List<String>): Map<String, String> {
+        val now = System.currentTimeMillis()
+        val uniquePaths = paths.distinct()
+        val resolved = linkedMapOf<String, String>()
+        val missing = mutableListOf<String>()
+        synchronized(signedUrlCache) {
+            uniquePaths.forEach { path ->
+                val key = "$token|$path"
+                val cached = signedUrlCache[key]
+                if (cached != null && cached.expiresAt > now) resolved[path] = cached.url
+                else {
+                    signedUrlCache.remove(key)
+                    missing += path
+                }
+            }
         }
+        if (missing.isEmpty()) return resolved
+
+        // Supabase Storage supports signing multiple private objects in one request.
+        val (status, body) = request(
+            "/storage/v1/object/sign/community-media", token, "POST",
+            JSONObject().put("expiresIn", 3600).put("paths", JSONArray(missing))
+        )
+        if (status !in 200..299) error("ছবি/ভিডিও নিরাপদভাবে লোড হয়নি ($status): $body")
+        val rows = JSONArray(body)
+        val storageBase = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1"
+        for (i in 0 until rows.length()) {
+            val row = rows.getJSONObject(i)
+            val path = row.optString("path")
+            val signed = row.optString("signedURL").ifBlank { row.optString("signedUrl") }
+            if (path.isBlank() || signed.isBlank() || row.optString("error").isNotBlank()) continue
+            val url = when {
+                signed.startsWith("http://") || signed.startsWith("https://") -> signed
+                signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
+                signed.startsWith("/") -> storageBase + signed
+                else -> "$storageBase/$signed"
+            }
+            resolved[path] = url
+            synchronized(signedUrlCache) {
+                signedUrlCache["$token|$path"] = CachedSignedUrl(url, now + 50 * 60 * 1000L)
+            }
+        }
+        return resolved
     }
+
 
     suspend fun feed(token: String? = null, userId: String? = null, authorId: String? = null, authorIds: List<String>? = null): Result<List<Post>> = withContext(Dispatchers.IO) {
         runCatching {
@@ -172,41 +209,44 @@ object MediaRepository {
                 !authorId.isNullOrBlank() -> "&user_id=eq.${URLEncoder.encode(authorId, "UTF-8")}"
                 else -> ""
             }
-            val (status, body) = request("/rest/v1/media_posts?select=id,user_id,media_type,storage_path,media_urls,caption,visibility,created_at,author_name,author_avatar_url,like_count,comment_count&order=created_at.desc&limit=50$authorFilter", token)
+            // Smaller first page limits database payload and Storage signing requests.
+            val (status, body) = request("/rest/v1/media_posts?select=id,user_id,media_type,storage_path,media_urls,caption,visibility,created_at,author_name,author_avatar_url,like_count,comment_count&order=created_at.desc&limit=20$authorFilter", token)
             if (status !in 200..299) error("ভিডিও ফিড লোড হয়নি ($status): $body")
-            val likedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) {
-                val uid = URLEncoder.encode(userId, "UTF-8")
-                val (s, b) = request("/rest/v1/media_post_likes?select=post_id&user_id=eq.$uid&limit=500", token)
-                if (s !in 200..299) emptySet() else {
-                    val arr = JSONArray(b)
-                    (0 until arr.length()).map { arr.getJSONObject(it).optString("post_id") }.toSet()
-                }
-            } else emptySet()
-            val savedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) {
-                val uid = URLEncoder.encode(userId, "UTF-8")
-                val (s, b) = request("/rest/v1/saved_media_posts?select=post_id&user_id=eq.$uid&limit=1000", token)
-                if (s !in 200..299) emptySet() else {
-                    val arr = JSONArray(b)
-                    (0 until arr.length()).map { arr.getJSONObject(it).optString("post_id") }.toSet()
-                }
-            } else emptySet()
             val rows = JSONArray(body)
+            val auth = token ?: error("পোস্ট দেখতে লগইন করুন।")
+            val allMediaPaths = (0 until rows.length()).flatMap { i ->
+                val row = rows.getJSONObject(i)
+                val urls = row.optJSONArray("media_urls") ?: JSONArray()
+                (0 until urls.length()).map { urls.optString(it) }.filter { it.isNotBlank() }
+                    .ifEmpty { listOf(row.optString("storage_path")).filter { it.isNotBlank() } }
+            }
+            val signedUrls = signedMediaUrls(auth, allMediaPaths)
+            val visiblePostIds = (0 until rows.length()).map { rows.getJSONObject(it).optString("id") }.filter { it.isNotBlank() }
+            val postIdFilter = if (visiblePostIds.isEmpty()) "" else "&post_id=in.(${visiblePostIds.joinToString(",")})"
+            val likedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank() && visiblePostIds.isNotEmpty()) {
+                val uid = URLEncoder.encode(userId, "UTF-8")
+                val (s, b) = request("/rest/v1/media_post_likes?select=post_id&user_id=eq.$uid$postIdFilter&limit=100", token)
+                if (s !in 200..299) emptySet() else {
+                    val arr = JSONArray(b)
+                    (0 until arr.length()).map { arr.getJSONObject(it).optString("post_id") }.toSet()
+                }
+            } else emptySet()
+            val savedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank() && visiblePostIds.isNotEmpty()) {
+                val uid = URLEncoder.encode(userId, "UTF-8")
+                val (s, b) = request("/rest/v1/saved_media_posts?select=post_id&user_id=eq.$uid$postIdFilter&limit=100", token)
+                if (s !in 200..299) emptySet() else {
+                    val arr = JSONArray(b)
+                    (0 until arr.length()).map { arr.getJSONObject(it).optString("post_id") }.toSet()
+                }
+            } else emptySet()
             (0 until rows.length()).map { i ->
                 val row = rows.getJSONObject(i)
                 val rawPath = row.optString("storage_path")
                 val rawUrls = row.optJSONArray("media_urls") ?: JSONArray()
                 val paths = (0 until rawUrls.length()).map { rawUrls.optString(it) }.filter { it.isNotBlank() }
                     .ifEmpty { listOf(rawPath).filter { it.isNotBlank() } }
-                val auth = token ?: error("পোস্ট দেখতে লগইন করুন।")
-                // A single missing/blocked storage object must not hide every other feed post.
-                // Keep the post text and metadata visible even if one media URL cannot be signed.
-                var mediaLoadError: String? = null
-                val mediaUrls = paths.mapNotNull { path ->
-                    runCatching { signedMediaUrl(auth, path) }.getOrElse { error ->
-                        if (mediaLoadError == null) mediaLoadError = error.message
-                        null
-                    }
-                }
+                val mediaUrls = paths.mapNotNull { path -> signedUrls[path] }
+                val mediaLoadError = if (mediaUrls.size < paths.size) "কিছু ছবি/ভিডিও লোড করা যায়নি।" else null
                 val mediaUrl = mediaUrls.firstOrNull().orEmpty()
                 Post(row.getString("id"), row.getString("user_id"), row.getString("media_type"),
                     mediaUrl, mediaUrls,
