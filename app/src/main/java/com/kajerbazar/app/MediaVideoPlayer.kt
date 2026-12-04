@@ -91,8 +91,7 @@ fun MediaVideoPlayer(videoUrl: String) {
                 .setCustomCacheKey(videoUrl.substringBefore("?"))
                 .build()
             val cachedSource = DefaultMediaSourceFactory(VideoPlaybackCache.dataSourceFactory(context))
-            setMediaSourceFactory(cachedSource)
-            setMediaItem(mediaItem)
+            setMediaSource(cachedSource.createMediaSource(mediaItem))
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     playbackError = true
