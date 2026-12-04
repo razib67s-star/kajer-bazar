@@ -143,7 +143,9 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit, initial
         val uid = userId
         if (auth != null && uid != null) {
             while (true) {
-                delay(if (selectedPerson == null) 15000L else 4000L)
+                // Poll less often on the Free plan; only mark the thread read when
+                // an actually unread incoming message is present.
+                delay(if (selectedPerson == null) 30000L else 10000L)
                 val activeChat = selectedPerson
                 if (activeChat == null) {
                     val inboxResult = MessageRepository.allMessages(auth, uid)
@@ -156,11 +158,17 @@ fun MessagesScreen(token: String?, userId: String?, onLogin: () -> Unit, initial
                 } else {
                     val result = MessageRepository.thread(auth, uid, activeChat.id)
                     if (result.isSuccess) {
+                        val latest = result.getOrNull().orEmpty()
                         messages = messages.filterNot {
                             (it.senderId == uid && it.receiverId == activeChat.id) ||
                                 (it.senderId == activeChat.id && it.receiverId == uid)
-                        } + result.getOrNull().orEmpty()
-                        MessageRepository.markRead(auth, uid, activeChat.id)
+                        } + latest
+                        val hasUnreadIncoming = latest.any {
+                            it.senderId == activeChat.id && it.receiverId == uid && it.readAt == null
+                        }
+                        if (hasUnreadIncoming) {
+                            MessageRepository.markRead(auth, uid, activeChat.id)
+                        }
                     } else error = result.exceptionOrNull()?.message ?: "মেসেজ আপডেট করা যায়নি।"
                 }
             }
