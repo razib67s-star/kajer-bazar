@@ -1649,25 +1649,21 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                                 }
                             } else {
                                 OutlinedTextField(value = email, onValueChange = { email = it }, enabled = !busy && !emailOtpSent, label = { Text("ইমেইল ঠিকানা") }, placeholder = { Text("name@example.com") }, singleLine = true)
-                                if (isSignUp && emailOtpSent) {
+                                if (emailOtpSent) {
                                     OutlinedTextField(value = emailOtp, onValueChange = { emailOtp = it.filter(Char::isDigit).take(8) }, enabled = !busy, label = { Text("ইমেইলে পাওয়া OTP কোড (সর্বোচ্চ ৮ সংখ্যা)") }, singleLine = true)
                                     TextButton(enabled = !busy, onClick = {
                                         busy = true
                                         scope.launch {
-                                            val resend = AuthRepository.resendEmailOtp(email)
+                                            val resend = AuthRepository.resendEmailOtp(email, isSignUp)
                                             busy = false
                                             authMessage = resend.message
                                         }
                                     }) { Text("OTP আবার পাঠান") }
                                     Text("ইনবক্সে না পেলে Spam/Junk ফোল্ডার দেখুন।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else if (isSignUp) {
+                                    OutlinedTextField(value = password, onValueChange = { password = it }, enabled = !busy, label = { Text("পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                                 } else {
-                                    OutlinedTextField(value = password, onValueChange = { password = it }, enabled = !busy, label = { Text("পাসওয়ার্ড") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                                if (!usePhoneOtp && !isSignUp && !emailOtpSent) {
-                                    TextButton(enabled = !busy, onClick = {
-                                        authMessage = ""
-                                        showForgotPassword = true
-                                    }) { Text("পাসওয়ার্ড ভুলে গেছেন?") }
-                                }
+                                    Text("আপনার ইমেইলে OTP পাঠিয়ে নিরাপদে লগইন করুন।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -1692,14 +1688,15 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                             scope.launch {
                                 val result = when {
                                     !usePhoneOtp && isSignUp && !emailOtpSent -> AuthRepository.signUpEmail(email, password, fullName)
-                                    !usePhoneOtp && isSignUp && emailOtpSent -> AuthRepository.verifyEmailOtp(email, emailOtp)
-                                    !usePhoneOtp -> AuthRepository.signInEmail(email, password)
+                                    !usePhoneOtp && isSignUp && emailOtpSent -> AuthRepository.verifyEmailOtp(email, emailOtp, true)
+                                    !usePhoneOtp && !emailOtpSent -> AuthRepository.requestEmailOtp(email)
+                                    !usePhoneOtp -> AuthRepository.verifyEmailOtp(email, emailOtp, false)
                                     !otpSent -> AuthRepository.requestOtp(phone, fullName, isSignUp)
                                     else -> AuthRepository.verifyOtp(phone, otp)
                                 }
                                 busy = false
                                 authMessage = result.message
-                                if (result.success && !usePhoneOtp && isSignUp && !emailOtpSent && result.accessToken == null) {
+                                if (result.success && !usePhoneOtp && !emailOtpSent && result.accessToken == null) {
                                     emailOtpSent = true
                                     authMessage = result.message
                                 } else if (result.success && usePhoneOtp && !otpSent) {
@@ -1734,9 +1731,9 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                             }
                         }) {
                             Text(if (busy) "অপেক্ষা করুন…" else when {
-                                !usePhoneOtp && isSignUp && emailOtpSent -> "ইমেইল OTP যাচাই করুন"
+                                !usePhoneOtp && emailOtpSent -> "ইমেইল OTP যাচাই করুন"
                                 !usePhoneOtp && isSignUp -> "অ্যাকাউন্ট তৈরি ও OTP পাঠান"
-                                !usePhoneOtp -> "ইমেইল দিয়ে লগইন"
+                                !usePhoneOtp -> "ইমেইল OTP পাঠান"
                                 otpSent -> "OTP যাচাই করুন"
                                 else -> "OTP পাঠান"
                             })
