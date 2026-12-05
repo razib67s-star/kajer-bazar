@@ -181,6 +181,12 @@ object MediaRepository {
         }
         // Signed URLs last one hour. Reuse for 50 minutes to avoid repeated signing requests.
         signedUrlCache[cacheKey] = CachedSignedUrl(resolved, now + 50 * 60 * 1000L)
+        if (signedUrlCache.size > 300) {
+            signedUrlCache.entries.removeIf { it.value.expiresAtMs <= now }
+            if (signedUrlCache.size > 300) {
+                signedUrlCache.keys.take(signedUrlCache.size - 300).forEach(signedUrlCache::remove)
+            }
+        }
         return resolved
     }
 
