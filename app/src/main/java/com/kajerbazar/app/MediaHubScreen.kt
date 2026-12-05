@@ -87,11 +87,15 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
             if (followingResult.isSuccess) followingPosts = followingResult.getOrNull().orEmpty()
             if (followingPageResult.isSuccess) followingPagePosts = followingPageResult.getOrNull().orEmpty()
             status = when {
-                result.isFailure && jobResult.isFailure && pageFeedResult.isFailure ->
+                result.isFailure && jobResult.isFailure && pageFeedResult.isFailure &&
+                    followingResult.isFailure && followingPageResult.isFailure ->
                     "নিউজ ফিড আপডেট হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"
-                result.isFailure || jobResult.isFailure || pageFeedResult.isFailure ->
+                result.isFailure || jobResult.isFailure || pageFeedResult.isFailure ||
+                    followingResult.isFailure || followingPageResult.isFailure ->
                     "কিছু তথ্য আপডেট হয়নি; আগের লোড হওয়া পোস্টগুলো দেখানো হচ্ছে।"
-                else -> "সব বিভাগের সাম্প্রতিক পোস্ট সময় অনুযায়ী সাজানো হয়েছে।"
+                else -> if (selectedFilter == "অনুসরণ")
+                    "আপনি যাদের অনুসরণ করেন, তাদের সাম্প্রতিক পোস্ট দেখানো হচ্ছে।"
+                else "সব বিভাগের সাম্প্রতিক পোস্ট সময় অনুযায়ী সাজানো হয়েছে।"
             }
             busy = false
         }
@@ -497,6 +501,7 @@ fun MediaHubScreen(token: String?, userId: String?, onLogin: () -> Unit, onOpenP
                     Text(
                         when {
                             feedSearch.isNotBlank() -> "“$feedSearch” দিয়ে কিছু পাওয়া যায়নি"
+                            selectedFilter == "অনুসরণ" -> "আপনি এখনো কাউকে অনুসরণ করেননি, অথবা তাঁদের কোনো পোস্ট নেই"
                             selectedFilter == "সব" -> "এখনো কোনো পোস্ট নেই"
                             else -> "এই বিভাগে এখনো কোনো পোস্ট নেই"
                         },
