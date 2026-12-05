@@ -54,9 +54,8 @@ private data class PendingEntry(
 
 @Composable
 private fun AdritaLedgerApp() {
-    val configured = remember {
-        FirebaseApp.getApps(androidx.compose.ui.platform.LocalContext.current).isNotEmpty()
-    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val configured = remember(context) { FirebaseApp.getApps(context).isNotEmpty() }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var customerName by remember { mutableStateOf("") }
