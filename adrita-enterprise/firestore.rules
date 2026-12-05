@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+
+    // Customer profile: each customer can read only their own profile.
+    match /customers/{customerUid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == customerUid);
+      allow create: if signedIn() && request.auth.uid == customerUid
+                    && request.resource.data.status == 'pending';
+      allow update, delete: if isAdmin();
+
+      // All submissions are private to the customer and admin.
+      match /entries/{entryId} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == customerUid);
+        allow create: if signedIn() && request.auth.uid == customerUid
+                      && request.resource.data.status == 'pending'
+                      && request.resource.data.type in ['credit', 'deposit']
+                      && request.resource.data.amount is int
+                      && request.resource.data.amount > 0;
+        allow update, delete: if isAdmin();
+      }
+
+      // Official current balance is admin/server controlled only.
+      match /private/{documentId} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == customerUid
+                                    && documentId == 'balance');
+        allow write: if isAdmin();
+      }
+    }
+
+    // Public shop contact shown to every customer; no ledger data here.
+    match /publicSettings/{documentId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Default deny: all other documents are private.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
