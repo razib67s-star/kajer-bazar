@@ -112,8 +112,7 @@ private fun AdritaLedgerApp() {
             try {
                 busy = true
                 if (auth!!.currentUser == null) auth.signInAnonymously().await()
-                val token = auth.currentUser!!.getIdToken(false).await()
-                isAdmin = token.claims["admin"] == true
+                isAdmin = db!!.collection("adminUsers").document(auth.currentUser!!.uid).get().await().exists()
                 if (isAdmin) refreshAdmin() else loadCustomerData()
             } catch (e: Exception) {
                 message = "সংযোগ করা যায়নি: ${e.localizedMessage ?: "আবার চেষ্টা করুন"}"
@@ -156,15 +155,17 @@ private fun AdritaLedgerApp() {
                         try {
                             busy = true
                             val result = auth!!.signInWithEmailAndPassword(adminEmail.trim(), adminPassword).await()
-                            val claims = result.user!!.getIdToken(true).await().claims
-                            if (claims["admin"] == true) {
+                            val adminRecord = db!!.collection("adminUsers").document(result.user!!.uid).get().await()
+                            if (adminRecord.exists()) {
                                 isAdmin = true
                                 showAdminLogin = false
                                 refreshAdmin()
                                 message = "অ্যাডমিন হিসেবে প্রবেশ সফল"
                             } else {
                                 auth.signOut()
-                                auth.signInAnonymously().await()
+                                val guest = auth.signInAnonymously().await().user!!
+                                profileStatus = null
+                                loadCustomerData()
                                 message = "এই অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই"
                             }
                         } catch (e: Exception) {
