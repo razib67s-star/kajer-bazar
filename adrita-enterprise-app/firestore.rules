@@ -2,11 +2,20 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid));
+    }
     function ownsCustomer(customerUid) { return signedIn() && request.auth.uid == customerUid; }
     function customerApproved(customerUid) {
       return exists(/databases/$(database)/documents/customers/$(customerUid))
         && get(/databases/$(database)/documents/customers/$(customerUid)).data.status == 'approved';
+    }
+
+    // Admin membership is created only by the project owner in Firebase Console.
+    match /adminUsers/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
     }
 
     match /customers/{customerUid} {
@@ -30,8 +39,6 @@ service cloud.firestore {
           && request.resource.data.amount > 0
           && request.resource.data.status == 'pending'
           && request.resource.data.createdBy == request.auth.uid;
-        // An entry can only move once from pending to approved.
-        // Approved records are immutable; corrections require a new entry.
         allow update: if isAdmin()
           && resource.data.status == 'pending'
           && request.resource.data.status == 'approved'
