@@ -127,13 +127,36 @@ object AuthRepository {
         } catch (_: Exception) { AuthResult(false, "সার্ভারে সংযোগ করা যায়নি। ইন্টারনেট পরীক্ষা করুন।") }
     }
 
-    suspend fun verifyEmailOtp(emailInput: String, otpInput: String): AuthResult = withContext(Dispatchers.IO) {
+    suspend fun requestEmailOtp(emailInput: String): AuthResult = withContext(Dispatchers.IO) {
+        val email = emailInput.trim().lowercase()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            return@withContext AuthResult(false, "সঠিক ইমেইল ঠিকানা লিখুন।")
+        }
+        try {
+            val body = JSONObject().put("email", email).put("create_user", false)
+            val (status, json) = request("/auth/v1/otp", body)
+            if (status in 200..299) {
+                AuthResult(true, "আপনার ইমেইলে লগইন OTP পাঠানো হয়েছে। ইনবক্স ও Spam ফোল্ডার দেখুন।", email = email)
+            } else {
+                val msg = json.optString("msg", json.optString("message", json.optString("error_description", "")))
+                AuthResult(false, when (status) {
+                    400, 422 -> "এই ইমেইল দিয়ে লগইন করা যাচ্ছে না। ইমেইল ঠিকানা ও অ্যাকাউন্ট যাচাই করুন।"
+                    429 -> "অনেকবার OTP চাওয়া হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।"
+                    else -> "লগইন OTP পাঠানো যায়নি ($status)। $msg"
+                })
+            }
+        } catch (_: Exception) {
+            AuthResult(false, "লগইন OTP পাঠাতে সার্ভারে সংযোগ করা যায়নি।")
+        }
+    }
+
+    suspend fun verifyEmailOtp(emailInput: String, otpInput: String, isSignUp: Boolean = true): AuthResult = withContext(Dispatchers.IO) {
         val email = emailInput.trim().lowercase()
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) return@withContext AuthResult(false, "সঠিক ইমেইল ঠিকানা লিখুন।")
         val otp = otpInput.filter(Char::isDigit)
         if (otp.length !in 4..8) return@withContext AuthResult(false, "ইমেইলে পাওয়া OTP কোড লিখুন (৪–৮ সংখ্যা)।")
         try {
-            val body = JSONObject().put("email", email).put("token", otp).put("type", "signup")
+            val body = JSONObject().put("email", email).put("token", otp).put("type", if (isSignUp) "signup" else "email")
             val (status, json) = request("/auth/v1/verify", body)
             val token = json.optString("access_token")
             if (status in 200..299 && token.isNotBlank()) {
@@ -158,13 +181,13 @@ object AuthRepository {
         }
     }
 
-    suspend fun resendEmailOtp(emailInput: String): AuthResult = withContext(Dispatchers.IO) {
+    suspend fun resendEmailOtp(emailInput: String, isSignUp: Boolean = true): AuthResult = withContext(Dispatchers.IO) {
         val email = emailInput.trim().lowercase()
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             return@withContext AuthResult(false, "সঠিক ইমেইল ঠিকানা লিখুন।")
         }
         try {
-            val body = JSONObject().put("type", "signup").put("email", email)
+            val body = JSONObject().put("type", if (isSignUp) "signup" else "email").put("email", email)
             val (status, json) = request("/auth/v1/resend", body)
             if (status in 200..299) {
                 AuthResult(true, "নতুন OTP পাঠানো হয়েছে। ইনবক্স ও Spam ফোল্ডার দেখুন।", email = email)
