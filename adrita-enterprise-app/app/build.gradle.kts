@@ -4,6 +4,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val firebaseApiKey = providers.gradleProperty("firebaseApiKey").orElse("").get()
+val firebaseAppId = providers.gradleProperty("firebaseAppId").orElse("").get()
+val firebaseProjectId = providers.gradleProperty("firebaseProjectId").orElse("").get()
+fun asBuildConfigString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "com.adritaenterprise.ledger"
     compileSdk = 35
@@ -14,9 +20,9 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
-        buildConfigField("String", "FIREBASE_API_KEY", "${'$'}{project.findProperty("firebaseApiKey")?.toString()?.let { "\"$it\"" } ?: "\"\"\"" }")
-        buildConfigField("String", "FIREBASE_APP_ID", "${'$'}{project.findProperty("firebaseAppId")?.toString()?.let { "\"$it\"" } ?: "\"\"\"" }")
-        buildConfigField("String", "FIREBASE_PROJECT_ID", "${'$'}{project.findProperty("firebaseProjectId")?.toString()?.let { "\"$it\"" } ?: "\"\"\"" }")
+        buildConfigField("String", "FIREBASE_API_KEY", asBuildConfigString(firebaseApiKey))
+        buildConfigField("String", "FIREBASE_APP_ID", asBuildConfigString(firebaseAppId))
+        buildConfigField("String", "FIREBASE_PROJECT_ID", asBuildConfigString(firebaseProjectId))
     }
 
     buildFeatures { compose = true; buildConfig = true }
