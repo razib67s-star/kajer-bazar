@@ -88,7 +88,7 @@ private fun AdritaLedgerApp() {
 
     suspend fun refreshAdmin() {
         val customers = db!!.collection("customers").get().await()
-        customerList = customers.documents.map {
+        customerList = customers.documents.filter { it.getString("status") == "pending" }.map {
             it.id to (it.getString("name") ?: "নাম নেই")
         }
         val allPending = mutableListOf<PendingEntry>()
@@ -128,6 +128,11 @@ private fun AdritaLedgerApp() {
         ) {
             Text(SHOP_NAME, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("কাস্টমারের বাকি হিসাব", style = MaterialTheme.typography.titleMedium)
+            if (configured && !isAdmin) {
+                TextButton(onClick = { showAdminLogin = !showAdminLogin }) {
+                    Text(if (showAdminLogin) "কাস্টমার স্ক্রিনে ফিরুন" else "অ্যাডমিন লগইন")
+                }
+            }
             if (!configured) {
                 Card {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,6 +143,36 @@ private fun AdritaLedgerApp() {
             } else if (busy) {
                 CircularProgressIndicator()
                 Text("তথ্য আনা হচ্ছে…")
+            } else if (showAdminLogin && !isAdmin) {
+                Text("অ্যাডমিন লগইন", style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(value = adminEmail, onValueChange = { adminEmail = it }, label = { Text("অ্যাডমিন ইমেইল") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = adminPassword, onValueChange = { adminPassword = it },
+                    label = { Text("পাসওয়ার্ড") }, modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                )
+                Button(onClick = {
+                    scope.launch {
+                        try {
+                            busy = true
+                            val result = auth!!.signInWithEmailAndPassword(adminEmail.trim(), adminPassword).await()
+                            val claims = result.user!!.getIdToken(true).await().claims
+                            if (claims["admin"] == true) {
+                                isAdmin = true
+                                showAdminLogin = false
+                                refreshAdmin()
+                                message = "অ্যাডমিন হিসেবে প্রবেশ সফল"
+                            } else {
+                                auth.signOut()
+                                auth.signInAnonymously().await()
+                                message = "এই অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই"
+                            }
+                        } catch (e: Exception) {
+                            message = "লগইন হয়নি: ${e.localizedMessage}"
+                        } finally { busy = false }
+                    }
+                }, enabled = !busy && adminEmail.isNotBlank() && adminPassword.isNotBlank()) { Text("লগইন") }
+                Text("অ্যাডমিনের ইমেইল অ্যাকাউন্ট Firebase-এ তৈরি এবং admin অনুমতি নিরাপদভাবে সেট করা থাকতে হবে।")
             } else if (isAdmin) {
                 Text("অ্যাডমিন প্যানেল", style = MaterialTheme.typography.titleLarge)
                 Button(onClick = {
