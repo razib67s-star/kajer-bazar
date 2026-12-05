@@ -152,11 +152,19 @@ object MediaRepository {
             }
         }
 
+    private fun signedUrlCacheKey(token: String, path: String): String {
+        val tokenFingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(token.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return "$tokenFingerprint:$path"
+    }
+
     private fun signedMediaUrl(token: String, path: String): String {
+        val cacheKey = signedUrlCacheKey(token, path)
         val now = System.currentTimeMillis()
-        signedUrlCache[path]?.let { cached ->
+        signedUrlCache[cacheKey]?.let { cached ->
             if (cached.expiresAtMs > now) return cached.url
-            signedUrlCache.remove(path, cached)
+            signedUrlCache.remove(cacheKey, cached)
         }
         val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
         val (status, body) = request("/storage/v1/object/sign/community-media/$encoded", token, "POST", JSONObject().put("expiresIn", 3600))
@@ -172,7 +180,7 @@ object MediaRepository {
             else -> "$storageBase/$signed"
         }
         // Signed URLs last one hour. Reuse for 50 minutes to avoid repeated signing requests.
-        signedUrlCache[path] = CachedSignedUrl(resolved, now + 50 * 60 * 1000L)
+        signedUrlCache[cacheKey] = CachedSignedUrl(resolved, now + 50 * 60 * 1000L)
         return resolved
     }
 
