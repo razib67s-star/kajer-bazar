@@ -62,6 +62,9 @@ private fun AdritaLedgerApp() {
     var profileStatus by remember { mutableStateOf<String?>(null) }
     var balance by remember { mutableLongStateOf(0L) }
     var isAdmin by remember { mutableStateOf(false) }
+    var showAdminLogin by remember { mutableStateOf(false) }
+    var adminEmail by remember { mutableStateOf("") }
+    var adminPassword by remember { mutableStateOf("") }
     var customerList by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var pendingEntries by remember { mutableStateOf<List<PendingEntry>>(emptyList()) }
     var entryAmount by remember { mutableStateOf("") }
