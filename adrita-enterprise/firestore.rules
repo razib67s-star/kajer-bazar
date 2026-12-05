@@ -3,40 +3,55 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function ownsCustomer(customerUid) { return signedIn() && request.auth.uid == customerUid; }
+    function customerApproved(customerUid) {
+      return exists(/databases/$(database)/documents/customers/$(customerUid))
+        && get(/databases/$(database)/documents/customers/$(customerUid)).data.status == 'approved';
+    }
 
-    // Customer profile: each customer can read only their own profile.
     match /customers/{customerUid} {
-      allow read: if isAdmin() || (signedIn() && request.auth.uid == customerUid);
-      allow create: if signedIn() && request.auth.uid == customerUid
-                    && request.resource.data.status == 'pending';
-      allow update, delete: if isAdmin();
+      allow get: if isAdmin() || ownsCustomer(customerUid);
+      allow list: if isAdmin();
+      allow create: if ownsCustomer(customerUid)
+        && request.resource.data.keys().hasOnly(['name', 'status', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.status == 'pending';
+      allow update: if isAdmin();
+      allow delete: if false;
 
-      // All submissions are private to the customer and admin.
       match /entries/{entryId} {
-        allow read: if isAdmin() || (signedIn() && request.auth.uid == customerUid);
-        allow create: if signedIn() && request.auth.uid == customerUid
-                      && request.resource.data.status == 'pending'
-                      && request.resource.data.type in ['credit', 'deposit']
-                      && request.resource.data.amount is int
-                      && request.resource.data.amount > 0;
-        allow update, delete: if isAdmin();
+        allow read: if isAdmin() || ownsCustomer(customerUid);
+        allow create: if ownsCustomer(customerUid)
+          && customerApproved(customerUid)
+          && request.resource.data.keys().hasOnly(['type', 'amount', 'status', 'createdAt', 'createdBy'])
+          && request.resource.data.type in ['credit', 'deposit']
+          && request.resource.data.amount is int
+          && request.resource.data.amount > 0
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdBy == request.auth.uid;
+        // An entry can only move once from pending to approved.
+        // Approved records are immutable; corrections require a new entry.
+        allow update: if isAdmin()
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'approved'
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'approvedAt', 'approvedBy']);
+        allow delete: if false;
       }
 
-      // Official current balance is admin/server controlled only.
       match /private/{documentId} {
-        allow read: if isAdmin() || (signedIn() && request.auth.uid == customerUid
-                                    && documentId == 'balance');
-        allow write: if isAdmin();
+        allow get: if isAdmin() || (ownsCustomer(customerUid) && documentId == 'balance');
+        allow list: if isAdmin();
+        allow write: if isAdmin() && documentId == 'balance';
       }
     }
 
-    // Public shop contact shown to every customer; no ledger data here.
     match /publicSettings/{documentId} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // Default deny: all other documents are private.
     match /{document=**} {
       allow read, write: if false;
     }
