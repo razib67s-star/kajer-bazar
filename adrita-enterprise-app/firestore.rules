@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function ownsCustomer(customerUid) { return signedIn() && request.auth.uid == customerUid; }
+    function customerApproved(customerUid) {
+      return exists(/databases/$(database)/documents/customers/$(customerUid))
+        && get(/databases/$(database)/documents/customers/$(customerUid)).data.status == 'approved';
+    }
+
+    match /customers/{customerUid} {
+      allow get: if isAdmin() || ownsCustomer(customerUid);
+      allow list: if isAdmin();
+      allow create: if ownsCustomer(customerUid)
+        && request.resource.data.keys().hasOnly(['name', 'status', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.status == 'pending';
+      allow update: if isAdmin();
+      allow delete: if false;
+
+      match /entries/{entryId} {
+        allow read: if isAdmin() || ownsCustomer(customerUid);
+        allow create: if ownsCustomer(customerUid)
+          && customerApproved(customerUid)
+          && request.resource.data.keys().hasOnly(['type', 'amount', 'status', 'createdAt', 'createdBy'])
+          && request.resource.data.type in ['credit', 'deposit']
+          && request.resource.data.amount is int
+          && request.resource.data.amount > 0
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdBy == request.auth.uid;
+        // An entry can only move once from pending to approved.
+        // Approved records are immutable; corrections require a new entry.
+        allow update: if isAdmin()
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'approved'
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'approvedAt', 'approvedBy']);
+        allow delete: if false;
+      }
+
+      match /private/{documentId} {
+        allow get: if isAdmin() || (ownsCustomer(customerUid) && documentId == 'balance');
+        allow list: if isAdmin();
+        allow write: if isAdmin() && documentId == 'balance';
+      }
+    }
+
+    match /publicSettings/{documentId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
