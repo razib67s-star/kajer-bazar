@@ -761,7 +761,13 @@ fun KajerBazarApp(recoveryLink: String? = null, onRecoveryLinkHandled: () -> Uni
                     )
                 }
                 if (selectedPage == "workers") item {
-                    WorkerDirectoryScreen(token = accessToken, userId = userId, isEmployer = profile?.role == "employer", onLogin = { showLogin = true })
+                    WorkerDirectoryScreen(
+                        token = accessToken,
+                        userId = userId,
+                        isEmployer = profile?.role == "employer",
+                        onLogin = { showLogin = true },
+                        onOpenProfile = { viewedProfileId = it; selectedPage = "publicProfile"; scope.launch { mainListState.animateScrollToItem(0) } }
+                    )
                 }
                 if (selectedPage == "support") item {
                     SupportCenterScreen(token = accessToken, userId = userId, onLogin = { showLogin = true })
