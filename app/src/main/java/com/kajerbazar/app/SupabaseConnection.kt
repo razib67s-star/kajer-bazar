@@ -11,7 +11,7 @@ object SupabaseConnection {
     fun checkApi(): String {
         var connection: HttpURLConnection? = null
         return try {
-            connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/").openConnection() as HttpURLConnection).apply {
+            connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/auth/v1/health").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10000
                 readTimeout = 10000
