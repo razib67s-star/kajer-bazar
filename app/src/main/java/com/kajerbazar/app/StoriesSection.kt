@@ -89,6 +89,12 @@ object StoriesRepository {
             else -> "$storageBase/$signed"
         }
         signedUrlCache[cacheKey] = CachedSignedUrl(resolved, now + 50 * 60 * 1000L)
+        if (signedUrlCache.size > 200) {
+            signedUrlCache.entries.removeIf { it.value.expiresAtMs <= now }
+            if (signedUrlCache.size > 200) {
+                signedUrlCache.keys.take(signedUrlCache.size - 200).forEach(signedUrlCache::remove)
+            }
+        }
         return resolved
     }
 
