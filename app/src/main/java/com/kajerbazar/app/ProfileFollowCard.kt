@@ -31,6 +31,7 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
     var peopleLoading by remember(profileId) { mutableStateOf(false) }
     var people by remember(profileId) { mutableStateOf<List<SocialFollowRepository.Person>>(emptyList()) }
     var peopleError by remember(profileId) { mutableStateOf("") }
+    var peopleSearch by remember(profileId) { mutableStateOf("") }
     var statsError by remember(profileId) { mutableStateOf("") }
     var statsLoading by remember(profileId) { mutableStateOf(false) }
     var showingFollowers by remember(profileId) { mutableStateOf(true) }
@@ -55,6 +56,7 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
         val auth = token ?: return
         showingFollowers = showFollowers
         peopleTitle = if (showFollowers) "ফলোয়ার তালিকা" else "যাদের ফলো করছেন"
+        peopleSearch = ""
         peopleLoading = true
         peopleError = ""
         peopleDialog = true
@@ -156,7 +158,22 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
                         Text(peopleError, color = MaterialTheme.colorScheme.error)
                         TextButton(onClick = { scope.launch { loadPeople(showingFollowers) } }) { Text("আবার চেষ্টা করুন") }
                     } else if (people.isEmpty()) Text("এখনো কাউকে পাওয়া যায়নি।")
-                    else people.forEach { person ->
+                    else {
+                        OutlinedTextField(
+                            value = peopleSearch,
+                            onValueChange = { peopleSearch = it.take(80) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("নাম বা এলাকা দিয়ে খুঁজুন") },
+                            placeholder = { Text("নাম, জেলা বা উপজেলা") }
+                        )
+                        val visiblePeople = people.filter { person ->
+                            val query = peopleSearch.trim()
+                            query.isBlank() || listOf(person.name, person.district, person.upazila)
+                                .any { it.contains(query, ignoreCase = true) }
+                        }
+                        if (visiblePeople.isEmpty()) Text("এই নামে বা এলাকায় কাউকে পাওয়া যায়নি।")
+                        visiblePeople.forEach { person ->
                         Row(
                             Modifier.fillMaxWidth().clickable { peopleDialog = false; onOpenProfile(person.id) },
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -181,6 +198,7 @@ fun ProfileFollowCard(token: String?, viewerId: String?, profileId: String?, onL
                                 val location = listOf(person.district, person.upazila).filter { it.isNotBlank() }.joinToString(", ")
                                 if (location.isNotBlank()) Text(location, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                        }
                         }
                     }
                 }
