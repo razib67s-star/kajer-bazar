@@ -58,7 +58,23 @@ object StoriesRepository {
         } finally { c.disconnect() }
     }
 
+    private data class CachedSignedUrl(val url: String, val expiresAtMs: Long)
+    private val signedUrlCache = java.util.concurrent.ConcurrentHashMap<String, CachedSignedUrl>()
+
+    private fun signedUrlCacheKey(token: String, path: String): String {
+        val tokenFingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(token.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return "$tokenFingerprint:$path"
+    }
+
     private fun signedUrl(token: String, path: String): String {
+        val cacheKey = signedUrlCacheKey(token, path)
+        val now = System.currentTimeMillis()
+        signedUrlCache[cacheKey]?.let { cached ->
+            if (cached.expiresAtMs > now) return cached.url
+            signedUrlCache.remove(cacheKey, cached)
+        }
         val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
         val (code, body) = request("/storage/v1/object/sign/community-media/$encoded", token, "POST",
             JSONObject().put("expiresIn", 3600))
@@ -66,18 +82,26 @@ object StoriesRepository {
         val signed = JSONObject(body).optString("signedURL").ifBlank { JSONObject(body).optString("signedUrl") }
         if (signed.isBlank()) error("স্টোরির নিরাপদ লিংক পাওয়া যায়নি।")
         val storageBase = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1"
-        return when {
+        val resolved = when {
             signed.startsWith("http://") || signed.startsWith("https://") -> signed
             signed.startsWith("/storage/v1/") -> BuildConfig.SUPABASE_URL.trimEnd('/') + signed
             signed.startsWith("/") -> storageBase + signed
             else -> "$storageBase/$signed"
         }
+        signedUrlCache[cacheKey] = CachedSignedUrl(resolved, now + 50 * 60 * 1000L)
+        if (signedUrlCache.size > 200) {
+            signedUrlCache.entries.removeIf { it.value.expiresAtMs <= now }
+            if (signedUrlCache.size > 200) {
+                signedUrlCache.keys.take(signedUrlCache.size - 200).forEach(signedUrlCache::remove)
+            }
+        }
+        return resolved
     }
 
     suspend fun feed(token: String): Result<List<Story>> = withContext(Dispatchers.IO) {
         runCatching {
             // RLS enforces expires_at > database now(); do not trust the device clock.
-            val (code, body) = request("/rest/v1/media_stories?select=id,user_id,storage_path,media_type,caption,created_at,author_name,author_avatar_url&order=created_at.desc&limit=100", token)
+            val (code, body) = request("/rest/v1/media_stories?select=id,user_id,storage_path,media_type,caption,created_at,author_name,author_avatar_url&order=created_at.desc&limit=20", token)
             if (code !in 200..299) error("স্টোরি লোড হয়নি ($code): $body")
             val rows = JSONArray(body)
             (0 until rows.length()).map { i ->
