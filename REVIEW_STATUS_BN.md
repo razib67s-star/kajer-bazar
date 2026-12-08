@@ -50,3 +50,25 @@
 4. Samsung device-এ বাস্তব পরীক্ষা এবং Supabase egress metrics দেখে ফল নথিভুক্ত করা।
 
 **এই review-তে code বা live database-এ কোনো পরিবর্তন করা হয়নি; কেবল বর্তমান অবস্থা যাচাই করা হয়েছে।** সর্বশেষ main CI সফল হলেও এটি production readiness বা সব user journey সফল হওয়ার প্রমাণ নয়।
+
+
+## অতিরিক্ত যাচাই — ৮ ডিসেম্বর ২০২৬
+
+এই অংশটি ২০২৬-১২-০৮ তারিখে GitHub ও সংযুক্ত Supabase project থেকে পুনরায় যাচাই করা হয়েছে। আগের ৭ ডিসেম্বরের snapshot-এর পরিবর্তে নিচের তথ্যগুলো বর্তমান snapshot হিসেবে ধরতে হবে।
+
+- Supabase project `pdofivhvnofjhozjudji` এখনো `ACTIVE_HEALTHY`; PostgreSQL 17.12, region `ap-south-1`। এটি database connectivity/status নির্দেশ করে, Samsung-এ app flow বা cached-egress quota পুরোপুরি ঠিক হয়েছে—এমন প্রমাণ নয়।
+- Public schema-তে বর্তমানে ৩০টি table তালিকাভুক্ত; তালিকাভুক্ত সব ৩০টিতে RLS enabled। বর্তমান row-count snapshot: profiles 4, jobs 0, applications 0, employer_requests 1, media_posts 7, likes 13, comments 2, direct_messages 1, notifications 22, device_push_tokens 12, profile_follows 6, media_stories 3। Row count feature correctness বা ব্যবহারকারীর পরিচয় প্রমাণ করে না।
+- GitHub-এর সর্বশেষ workflow run #630 (PR #36, run ID `47814978083`) ৭ ডিসেম্বর সম্পূর্ণ **success**: unit tests, Debug APK build, signature/package/notification manifest check এবং Android emulator install/launch—সব ধাপ সফল। এটি PR branch-এর build; PR এখনো open, তাই এটিকে main-এর নতুন build বলা যাবে না। সর্বশেষ main build এখনো run #629 (৬ ডিসেম্বর)।
+- PR #36-এর documentation update branch বর্তমানে mergeable/clean এবং CI successful; এই update-সহ নতুন run শেষ না হওয়া পর্যন্ত merge করা হবে না। PR #35, #34, #33-এ media egress/cache optimization overlap আছে; PR #35 এখন clean/mergeable, PR #34 dirty/conflicting, তাই একাধিক PR একসঙ্গে merge করা নিরাপদ নয়।
+- Security Advisor-এর বর্তমান warning snapshot: ২৯টি authenticated-executable `SECURITY DEFINER` function এবং `pg_net` extension public schema-তে। এই বর্তমান snapshot-এ leaked-password protection warning আর ফেরত আসেনি; তবে Auth dashboard setting আলাদাভাবে পরিবর্তন বা end-to-end যাচাই করা হয়নি। কোনো function-এর EXECUTE grant blanketভাবে প্রত্যাহার করা হয়নি।
+- Active Edge Functions চারটি: `delete-account`, `send-push-notification`, `register-device-token`, `create-payment-order`। Delete-account source পর্যালোচনায় দেখা যায়: admin account deletion block করে এবং payment-linked account deletion 409 দিয়ে block করে; অন্যদিকে সংশ্লিষ্ট employer jobs/applications/completion requests ও avatar files মুছে ফেলার ধাপ আছে। এই destructive user-initiated path-টি বাস্তব test account ছাড়া চালানো হয়নি; financial/history retention policy নিশ্চিত না করে production use-কে নিরাপদ বলা যাবে না।
+- Push function-এর JWT verification off, কিন্তু আগের source review অনুযায়ী আলাদা webhook-secret gate আছে। Secret/key প্রকাশ করা হয়নি; FCM delivery বাস্তব device-এ যাচাই করা হয়নি। Payment function বা live payment settings পরিবর্তন করা হয়নি।
+- এই review-তে কোনো database row, migration, RLS policy, function grant, Auth setting, storage object, payment setting বা live Edge Function পরিবর্তন করা হয়নি।
+
+### ৮ ডিসেম্বরের পরবর্তী কাজ
+
+1. PR #36-এর নতুন documentation CI শেষ হলে merge; তারপর PR #35-এর diff/test যাচাই করে #33/#34-এর duplicate media-cache changes একত্রে সিদ্ধান্ত নেওয়া।
+2. ২৯টি SECURITY DEFINER function-এর source, grants, search_path, admin/ownership checks এবং Android caller একে একে audit; প্রতিটির negative test ও rollback SQL ছাড়া privilege পরিবর্তন নয়।
+3. Delete-account-এর destructive cleanup ও financial retention policy review; বাস্তব account delete না করে emulator/test project-এ dependent-record behavior পরীক্ষা।
+4. Samsung A56-এ OTP/SMS provider, session persistence, camera/gallery upload, video playback, two-account messaging ও FCM delivery পরীক্ষা। SMS provider credentials/approval এবং physical device access ছাড়া এসবকে verified বলা যাবে না।
+5. Supabase cached-egress metrics/logs আলাদাভাবে পরীক্ষা; `ACTIVE_HEALTHY` একা quota restriction শেষ হওয়ার প্রমাণ নয়।
