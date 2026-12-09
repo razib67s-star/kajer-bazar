@@ -72,3 +72,28 @@
 3. Delete-account-এর destructive cleanup ও financial retention policy review; বাস্তব account delete না করে emulator/test project-এ dependent-record behavior পরীক্ষা।
 4. Samsung A56-এ OTP/SMS provider, session persistence, camera/gallery upload, video playback, two-account messaging ও FCM delivery পরীক্ষা। SMS provider credentials/approval এবং physical device access ছাড়া এসবকে verified বলা যাবে না।
 5. Supabase cached-egress metrics/logs আলাদাভাবে পরীক্ষা; `ACTIVE_HEALTHY` একা quota restriction শেষ হওয়ার প্রমাণ নয়।
+
+
+## অতিরিক্ত যাচাই — ৯ ডিসেম্বর ২০২৬
+
+এই অংশটি ২০২৬-১২-০৯ তারিখে সংযুক্ত GitHub ও Supabase টুল থেকে read-only ভাবে যাচাই করা হয়েছে। এটি production-readiness certification নয়।
+
+- GitHub repository public এবং default branch `main`; repository-তে connected integration-এর read/write permission আছে।
+- PR #36-এর documentation branch-এ সর্বশেষ workflow run #631 (run ID `48051735938`, commit `fcafdfcee6ac9b38765530384688acb7bc3ff377`) ৮ ডিসেম্বর ২০২৬-এ **success**। Gradle `clean testDebugUnitTest assembleDebug`, APK signature/package/notification manifest checks, emulator install/launch, artifact preparation এবং upload—সব workflow step সফল। এটি PR branch-এর CI, main branch-এর নতুন build নয়।
+- PR #36 এখনও open; documentation-only update merge করা হয়নি। বর্তমান run-এর artifact নতুনভাবে যাচাই করে ডাউনলোড করা হয়নি।
+- Supabase project `pdofivhvnofjhozjudji` এখন `ACTIVE_HEALTHY`; PostgreSQL 17.12, region `ap-south-1`।
+- Public schema-তে ৩০টি table; তালিকাভুক্ত সবগুলোতে RLS enabled। Migration history-তে ৬৩টি migration দেখা গেছে। Row-count snapshot-এ profiles 4, media_posts 7, likes 13, comments 2, direct_messages 1, notifications 22, device_push_tokens 12, profile_follows 6, media_stories 3; jobs/applications 0। এগুলো শুধু aggregate counts, feature correctness বা user-flow success নয়।
+- Current critical-only security issue check: **কোনো critical finding নেই**; health warning-level check-এ কোনো issue ফেরত আসেনি। Security advisor-এ warning আছে: ২৯টি public-schema SECURITY DEFINER function authenticated role থেকে execute করা যায় এবং `pg_net` extension public schema-তে।
+- Performance check-এ ৪টি multiple-permissive-policy warning: `applications`, `completion_requests`, `employer_requests`, `jobs`-এর SELECT policy। এগুলো policy consolidation-এর আগে behavior/test review চায়।
+- Active Edge Functions: `create-payment-order`, `register-device-token`, `delete-account`, `send-push-notification`; শেষেরটির platform JWT verification off। Source/webhook-secret gate ও runtime delivery আলাদা করে যাচাই না করে এটিকে public-safe বলা যাবে না। এই review-তে কোনো Edge Function বা secret পরিবর্তন করা হয়নি।
+- কোনো migration, SQL write, RLS policy, function grant, Auth setting, payment setting, storage object বা user data পরিবর্তন করা হয়নি।
+
+### ৯ ডিসেম্বরের পরবর্তী নিরাপদ কাজ
+
+1. PR #36-এর documentation branch CI success-এর পর diff পুনরায় review করে তারপরই merge বিবেচনা করা।
+2. ২৯টি callable SECURITY DEFINER function-কে feature অনুযায়ী source/grant/caller/RLS assumptions ও negative tests দিয়ে একে একে audit; blanket REVOKE/SECURITY INVOKER নয়।
+3. চারটি multiple-permissive SELECT policy-র overlap যাচাই করে শুধু প্রমাণিত redundant policy-তে reversible migration ও rollback plan তৈরি করা।
+4. Android বাস্তব Samsung device-এ OTP/session, camera/gallery, media playback, story expiry/privacy, two-account messaging/push, admin actions এবং job lifecycle পরীক্ষা করা।
+5. Supabase Auth leaked-password protection, OTP deliverability/rate limits, FCM webhook/scheduler এবং cached-egress usage owner-controlled dashboard ও test account দিয়ে যাচাই করা।
+
+**এই অতিরিক্ত review-তে কোনো code/runtime/database/payment configuration পরিবর্তন করা হয়নি; শুধু PR #36-এর documentation branch-এ এই verified snapshot যোগ করা হয়েছে।** CI success emulator-এর basic install/launch যাচাই করে; বাস্তব Samsung device বা সব production user journey সফল প্রমাণ করে না।
