@@ -6,7 +6,7 @@
 
 - Repository: `razib67s-star/kajer-bazar`, default branch `main`; repository accessible and writable by the connected GitHub integration.
 - Latest inspected GitHub Actions run: run #626, commit `0b1dda6e68f74c5a60b0903c2b6113f9da2dc00b`, workflow conclusion **success** (2026-12-05 19:03 UTC).
-- ওই run-এ Gradle `clean testDebugUnitTest assembleDebug`, APK signature/package/notification manifest checks, এবং Android emulator install + launch ধাপ সফল।
+- ওই run-এ Gradle `clean testDebugUnitTest assembleDebug`, APK signature/package/notification manifest checks, এবং Android emulator install + launch ধাপ সফল। 
 - Artifact `Kajer-Bazar-Android-APK` তৈরি হয়েছে; size 23,158,904 bytes; expiry 2027-01-04 19:03 UTC. Artifact hash (archive digest): `sha256:f2e90e9eb6394eb30053ee48e87c91d374d303650019fb2395b2183920523632`.
 - Supabase project `Kajer Bazar` (`pdofivhvnofjhozjudji`) বর্তমানে `ACTIVE_HEALTHY`; database PostgreSQL 17.12, region `ap-south-1`.
 - Supabase migration history-তে 59টি migration দেখা গেছে, যার মধ্যে job/employer lifecycle, admin worker management, community media, social feed, private messaging, push notification, marketplace, account suspension, profile privacy, 24-hour stories এবং friends/followers audience-সংক্রান্ত migration আছে।
@@ -84,7 +84,7 @@ Read-only source inspection-এ SECURITY DEFINER function-গুলোর মধ
 
 ## Blockers / পরবর্তী পদক্ষেপ
 
-1. বাকি SECURITY DEFINER functions-এর source, execute grants, call sites ও role matrix ধরে audit; প্রতিটি সম্ভাব্য change-এর আগে targeted tests এবং rollback SQL.
+1. বাকি SECURITY DEFINER functions-এর source, execute grants, triggers এবং Android call sites role-by-role audit; প্রতিটি সম্ভাব্য change-এর আগে targeted tests এবং rollback SQL.
 2. Leaked Password Protection চালু করার আগে Auth owner approval/configuration window.
 3. `pg_net` schema move এবং RLS policy consolidation-এর আগে dependency/call-site analysis ও staging verification.
 4. Admin dashboard/worker management/account deletion, job/employer/worker flows, messaging, OTP/session, media/camera/video/social feed এবং FCM delivery Samsung physical device-এ যাচাই।
@@ -104,21 +104,21 @@ Read-only source inspection-এ SECURITY DEFINER function-গুলোর মধ
 - Supabase project: ACTIVE_HEALTHY; PostgreSQL 17.12; ap-south-1.
 - Migration history: 71 entries; সর্বশেষ 20261203205450 (add_friends_followers_post_audience).
 - Public schema-র ৩০টি table-এর RLS অবস্থা আগের review-তে enabled ছিল; আজকের সংক্ষিপ্ত table inventory পুনরায় column/policy audit করেনি।
-- চারটি Edge Function ACTIVE: delete-account (JWT on), register-device-token (on), create-payment-order (on), send-push-notification (off; function body-তে webhook secret যাচাই আছে)।
+- চারটি Edge Function ACTIVE: delete-account (JWT on), register-device-token (on), create-payment-order (on), send-push-notification (off; function body-তে webhook secret যাচাই আছে)। কোনো function setting পরিবর্তন করা হয়নি।
 - Security/performance/health checks complete। Security warning: leaked password protection disabled (১), authenticated-executable SECURITY DEFINER functions (২৯), public schema-তে pg_net (১)। Performance warning: চারটি table-এ overlapping permissive SELECT policies।
 
 ## GitHub CI
 
 - ১১ ডিসেম্বরের review commit: 54976cb1e31889de29f5cb3ce596b013cc4cd760.
 - ওই commit-এর pull_request workflow run #633 (run ID 48771492065) সফল। Gradle unit-test/build task, APK signature/package/notification component checks, emulator install/launch এবং artifact upload ধাপগুলো success।
-- Artifact: Kajer-Bazar-Android-APK, 23,158,898 bytes; archive SHA-256 c9489872df9ddb04686ac553964c34cd33c64ffc47c437a8e72a12cab4076579; expiry 2027-01-10 11:25 UTC. এটি debug APK artifact, production-signed release নয়।
+- Artifact: Kajer-Bazar-Android-APK, 23,158,898 bytes; archive SHA-256 c9489872dfd0772468b36b7fcf5a7f49cf1e2a5aedff38ffe5e35906a9f4ef43; expiry 2027-01-10 11:25 UTC. এটি debug APK artifact, production-signed release নয়।
 
 ## Code inspection ও সীমাবদ্ধতা
 
 - Android Gradle config: com.kajerbazar.app, minSdk 23, targetSdk 35, version 1.4 (5); Firebase Messaging/Crashlytics ও Media3 dependencies configured.
 - delete-account Edge Function source read-only পর্যালোচনা করা হয়েছে। এটি JWT থেকে user যাচাই করে, admin account deletion আটকায় এবং payment_orders যুক্ত থাকলে 409 দিয়ে থামে। তবে function-টি employer requests, employer-owned jobs, associated completion requests/applications এবং avatar files delete করে; তাই বাস্তব ব্যবহার, retention/legal policy ও referential completeness পরীক্ষা ছাড়া এটি production-এ চালিয়ে account deletion পরীক্ষা করা উচিত নয়। আজ function invoke বা deploy করা হয়নি।
 - send-push-notification-এ JWT verification off, কিন্তু request-এ x-push-webhook-secret এবং database RPC থেকে প্রত্যাশিত secret মিলিয়ে দেখে। Secret বা key value প্রকাশ করা হয়নি; function setting/body পরিবর্তন করা হয়নি।
-- আজ কোনো database, user data, RLS policy, Auth setting, Edge Function, payment setting বা source feature পরিবর্তন করা হয়নি।
+- আজ কোনো database, user data, RLS policy, Auth setting, Edge Function, payment setting বা source feature পরিবর্তন করা হয়নি। 
 
 ## Blockers / পরবর্তী পদক্ষেপ
 
@@ -129,3 +129,53 @@ Read-only source inspection-এ SECURITY DEFINER function-গুলোর মধ
 5. Leaked Password Protection, pg_net schema warning এবং RLS policy consolidation-এর জন্য আলাদা staging validation/owner approval প্রয়োজন।
 
 **এই review-তে কোনো live database বা production setting পরিবর্তন করা হয়নি।**
+
+---
+
+# Kajer Bazar — Review Status (2026-12-13)
+
+এই অংশটি ২০২৬-১২-১৩ তারিখে সংযুক্ত Supabase ও GitHub tools দিয়ে পুনরায় যাচাই করা হয়েছে। এটি production-readiness certification নয়।
+
+## বর্তমান backend অবস্থা
+
+- Supabase project `Kajer Bazar` (`pdofivhvnofjhozjudji`) status: `ACTIVE_HEALTHY`; PostgreSQL 17.12.0; region `ap-south-1`.
+- Migration history: ৭১টি entry; সর্বশেষ version `20261203205450` (`add_friends_followers_post_audience`).
+- Public schema-তে ৩০টি table পাওয়া গেছে; সংক্ষিপ্ত inventory-তে সব ৩০টির `rls_enabled=true`. এটি policy-গুলোর সম্পূর্ণ correctness audit নয়।
+- Edge Function inventory আগের যাচাইয়ে চারটি active function ছিল; আজ function source/config পুনরায় পরিবর্তন বা deploy করা হয়নি।
+- Health advisor: কোনো finding ফেরত দেয়নি।
+
+## বর্তমান security/performance findings
+
+- Leaked Password Protection disabled: ১টি security warning.
+- Authenticated role থেকে execute করা যায় এমন SECURITY DEFINER function: ২৯টি warning.
+- `pg_net` public schema-তে: ১টি warning.
+- Multiple permissive SELECT policy: ৪টি table-এ warning — `applications`, `completion_requests`, `employer_requests`, `jobs`.
+- Performance advisor আরও ১২টি unused-index INFO finding দিয়েছে। শুধু unused দেখেই index drop করা হয়নি; workload/constraint/deployment history যাচাই প্রয়োজন।
+
+কোনো grant, function, RLS policy, extension, Auth setting বা live data পরিবর্তন করা হয়নি। কারণ এই পরিবর্তনগুলো Android caller ও role-based feature ভেঙে দিতে পারে; আগে সম্পূর্ণ function-by-function audit ও regression test দরকার।
+
+## GitHub Actions — নতুন যাচাইকৃত Build
+
+- Review commit: `78d6b558de8cd415cae0065f6c79f22f1fa30588`.
+- Pull-request workflow run #634 (run ID `48971092671`) — conclusion: **success**.
+- ১১টি প্রধান workflow step সফল: Gradle unit-test/build tasks ও APK build, signature/package/notification component checks, Android emulator install/launch, artifact preparation/upload এবং emulator-result enforcement.
+- Artifact: `Kajer-Bazar-Android-APK`, ২৩,১৫৮,৮৯৮ bytes; archive digest `sha256:510af247dfd0772468b36b7fcf5a7f49cf1e2a5aedff38ffe5e35906a9f4ef43`; expiry ২০২৭-০১-১১ ১২:০৪ UTC.
+- এটি debug APK artifact; production-signed release নয়। CI emulator launch বাস্তব Samsung A56, OTP provider বা FCM delivery প্রমাণ করে না।
+
+## এই review-তে পরিবর্তন
+
+- এই addendum review branch-এ যোগ করা হচ্ছে; `main` branch বা live Supabase পরিবর্তন করা হয়নি।
+- নতুন migration, SQL write, Edge Function deploy, Auth/payment setting change বা user-data mutation হয়নি।
+- Build #634-এর job steps ও artifact metadata সরাসরি GitHub থেকে যাচাই করা হয়েছে।
+
+## Blockers / পরবর্তী কাজ
+
+1. ২৯টি SECURITY DEFINER function-এর source, grants, auth/role guard, trigger ও Android call-site একে একে audit; targeted tests ছাড়া permission change নয়।
+2. Leaked Password Protection enable করতে project owner-এর Auth configuration approval/window প্রয়োজন।
+3. `pg_net` schema relocation-এর আগে extension dependency ও Supabase-managed usage যাচাই।
+4. চারটি overlapping RLS SELECT policy-এর semantics বজায় রেখে consolidation কেবল staging/regression test-এর পর।
+5. ১২টি unused-index INFO finding workload-aware review; কোনো index drop নয়।
+6. Samsung A56-এ OTP/session refresh/logout, two-account job/employer/worker, admin management, account deletion retention, messaging, camera/gallery/video/story privacy এবং FCM delivery পরীক্ষা বাকি।
+7. Scheduler-এর catalog/config থাকলেই delivery প্রমাণ হয় না; execution logs ও notification recipient device-এ end-to-end verification প্রয়োজন।
+
+**এই review-তে কোনো live database, payment configuration বা user data পরিবর্তন করা হয়নি।**
