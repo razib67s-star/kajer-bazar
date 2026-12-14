@@ -179,3 +179,64 @@ Read-only source inspection-এ SECURITY DEFINER function-গুলোর মধ
 7. Scheduler-এর catalog/config থাকলেই delivery প্রমাণ হয় না; execution logs ও notification recipient device-এ end-to-end verification প্রয়োজন।
 
 **এই review-তে কোনো live database, payment configuration বা user data পরিবর্তন করা হয়নি।**
+
+---
+
+# Kajer Bazar — Review Status (2026-12-14)
+
+এই অংশটি ২০২৬-১২-১৪ তারিখে connected GitHub ও Supabase tools দিয়ে পুনরায় যাচাই করা হয়েছে। এটি production-readiness certification নয়।
+
+## Supabase — সরাসরি যাচাইকৃত অবস্থা
+
+- Project `Kajer Bazar` / `pdofivhvnofjhozjudji`: `ACTIVE_HEALTHY`; PostgreSQL 17.12.0; region `ap-south-1`.
+- Migration history-তে ৭১টি entry; সর্বশেষ version `20261203205450` (`add_friends_followers_post_audience`)।
+- Public schema-তে ৩০টি table; বর্তমান table inventory-তে প্রতিটি `rls_enabled=true`। Row-count snapshot-এ profiles 4, employer_requests 1, app_settings 1, media_posts 7, media_post_likes 13, media_post_comments 2, direct_messages 1, messaging_directory 4, notifications 22, profile_follows 6, device_push_tokens 12, media_stories 3; jobs/applications/payment_orders/payment_ledger বর্তমানে 0 row। এটি শুধু snapshot, feature success বা user-flow completeness-এর প্রমাণ নয়।
+- চারটি Edge Function `ACTIVE`: `delete-account` (JWT on, version 19), `send-push-notification` (JWT off, version 32), `register-device-token` (JWT on, version 18), `create-payment-order` (JWT on, version 19)। কোনো function deploy বা setting change করা হয়নি।
+- Security, performance ও health issue checks — তিনটিই `complete`।
+
+## বর্তমান advisor findings
+
+- Leaked Password Protection disabled: ১ security warning.
+- Authenticated role থেকে callable SECURITY DEFINER functions: ২৯ warning.
+- Public schema-তে `pg_net`: ১ warning.
+- Overlapping authenticated SELECT policies: ৪ table — `applications`, `completion_requests`, `employer_requests`, `jobs`.
+- Unused-index informational findings: ১২। কোনো index drop করা হয়নি।
+- Health check complete; health finding ফেরত আসেনি।
+
+Remediation links:
+- [Leaked password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+- [SECURITY DEFINER linter](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
+- [Extension in public schema](https://supabase.com/docs/guides/database/database-linter?lint=0014_extension_in_public)
+- [Multiple permissive policies](https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies)
+
+## Source inspection — account deletion ও push
+
+- `delete-account` version 19-এর source পড়া হয়েছে। এটি bearer token থেকে user যাচাই করে, profile role admin হলে deletion আটকায়, payment_orders-এ employer/worker record থাকলে HTTP 409 দেয়। এরপর employer requests, owned jobs-সংশ্লিষ্ট completion requests/applications, user-এর completion requests/applications এবং `avatars` bucket-এর user folder পরিষ্কার করে; শেষে Auth user delete করে।
+- এই function-এর cleanup coverage এখনও পূর্ণ বলে নিশ্চিত করা যায়নি: media posts/stories, direct messages, follows, notifications, saved items, push tokens এবং অন্যান্য user-linked records/storage buckets-এর cascade/retention আচরণ foreign-key ও trigger inspection ছাড়া নির্ধারণ করা যাবে না। Function invoke/deploy করা হয়নি; production account deletion test করা হয়নি। পরবর্তী ধাপ: সব FK/trigger/storage bucket mapping ও retention requirement audit, তারপর disposable test account/staging-এ যাচাই।
+- `send-push-notification` version 32-এর source পড়া হয়েছে। JWT verification off; request-এ `x-push-webhook-secret` header database RPC `get_push_webhook_secret` থেকে পাওয়া প্রত্যাশিত মানের সঙ্গে মিলিয়ে দেখে। Firebase service-account secret environment থেকে নেয়, token পাঠায় এবং নির্দিষ্ট invalid/unregistered token response-এ device token delete করে। Secret value পড়া/প্রকাশ করা হয়নি; function setting বা secret পরিবর্তন করা হয়নি। End-to-end FCM delivery এখনও প্রমাণিত নয়।
+
+## GitHub Actions — সর্বশেষ যাচাইকৃত build
+
+- PR branch commit: `adffcf46fc8e92bc1d0de150318382acd6ed1de6`.
+- Pull-request workflow run #635, run ID `49102316187`: conclusion **success**; build job-এর ১১টি প্রধান ধাপই success.
+- সফল ধাপ: Gradle unit-test/build tasks ও APK build; APK signature/package/notification component verification; Android emulator install/launch; artifact preparation ও upload; emulator-result enforcement.
+- Artifact: `Kajer-Bazar-Android-APK`, 23,158,897 bytes; digest `sha256:4523eb00ef1f00e79c927c6dab65c0aba4a7f8dfb558aae970a5da9206b4b247`; created 2026-12-13 11:20:36 UTC; expires 2027-01-12 11:20:34 UTC; বর্তমানে expired নয়। এটি debug APK artifact, production-signed release নয়।
+- এই run-টি ১৩ ডিসেম্বরের review commit-এর; ১৪ ডিসেম্বরের এই documentation update-এর build result এখনো জানা নেই।
+
+## এই review-তে পরিবর্তন ও পরীক্ষা
+
+- এই নথিতে ১৪ ডিসেম্বরের verified addendum যোগ করা হয়েছে; PR branch-এ রাখা হয়েছে, `main` branch merge/পরিবর্তন করা হয়নি।
+- Supabase project, issue checks, table inventory, migration history ও Edge Function inventory read-only ভাবে দেখা হয়েছে; delete-account ও push function source পড়া হয়েছে।
+- GitHub workflow run #635-এর job steps ও artifact metadata যাচাই করা হয়েছে।
+- কোনো SQL write/migration, RLS/grant/function/Auth/payment change, user-data mutation বা Edge Function deployment হয়নি। নতুন Android build চালানো হয়নি।
+
+## Blockers / পরবর্তী কাজ
+
+1. ২৯টি SECURITY DEFINER function-এর source, grants, role guard, trigger ও Android call-site function-by-function audit; targeted tests ও rollback ছাড়া blanket revoke নয়।
+2. Account deletion-এর পূর্ণ FK/cascade, media/chat/social records, storage coverage এবং আর্থিক/legal retention audit; disposable test account ছাড়া production invocation নয়।
+3. Leaked Password Protection চালু করতে project owner-এর Auth approval/configuration access প্রয়োজন।
+4. `pg_net` schema move ও চারটি RLS policy consolidation-এর আগে dependency/call-site এবং staging regression validation প্রয়োজন।
+5. OTP provider delivery/session refresh, দুই account-এর job/employer/worker ও messaging flow, FCM delivery, camera/gallery/video/story privacy-এর জন্য provider configuration ও Samsung A56 physical test প্রয়োজন।
+6. Scheduler catalog থাকলেই execution/delivery প্রমাণ হয় না; logs এবং recipient device-এ end-to-end verification প্রয়োজন।
+
+**এই review-তে live database, payment setting, user data বা production function পরিবর্তন করা হয়নি।**
