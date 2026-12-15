@@ -240,3 +240,68 @@ Remediation links:
 6. Scheduler catalog থাকলেই execution/delivery প্রমাণ হয় না; logs এবং recipient device-এ end-to-end verification প্রয়োজন।
 
 **এই review-তে live database, payment setting, user data বা production function পরিবর্তন করা হয়নি।**
+
+
+---
+
+# Kajer Bazar — Review Status (2026-12-15)
+
+এই addendum-এ ১৫ ডিসেম্বর ২০২৬-এর connected Supabase/GitHub read-only inspection-এর ফল যুক্ত করা হলো। এটি production-readiness certification নয়।
+
+## সরাসরি যাচাইকৃত অবস্থা
+
+- Supabase project `pdofivhvnofjhozjudji`: `ACTIVE_HEALTHY`; PostgreSQL 17.12; region `ap-south-1`.
+- Security, performance ও health issue checks তিনটিই `complete`.
+- বর্তমান security findings: leaked-password protection disabled (১ warning); authenticated-executable SECURITY DEFINER functions (২৯); public schema-তে `pg_net` (১)।
+- চারটি table-এ overlapping authenticated SELECT policies: `applications`, `completion_requests`, `employer_requests`, `jobs`।
+- Public schema table inventory ও migration/function count-এর পুরোনো সংখ্যাগুলো এই review-তে পুনরায় সম্পূর্ণভাবে যাচাই করা হয়নি; তাই সেগুলোকে আজকের নতুন ফল হিসেবে দাবি করা হচ্ছে না।
+
+## গুরুত্বপূর্ণ নতুন Account Deletion finding
+
+`delete-account` Edge Function version 19-এর source পুনরায় পড়া হয়েছে। Functionটি:
+- Bearer token দিয়ে Supabase Auth user যাচাই করে;
+- `profiles.role = admin` হলে deletion আটকায়;
+- `payment_orders`-এ employer/worker record থাকলে HTTP 409 দেয়;
+- employer requests, সংশ্লিষ্ট jobs-এর completion requests/applications, user-এর completion requests/applications এবং `avatars` bucket-এর user folder পরিষ্কার করার চেষ্টা করে;
+- শেষে Auth user delete করে।
+
+Database foreign-key catalog read-only query-তে দুটি অতিরিক্ত সম্ভাব্য blocker ধরা পড়েছে:
+- `worker_verification_requests.reviewed_by` → `profiles.id` FK-তে ON DELETE action নির্দিষ্ট নেই (default RESTRICT/NO ACTION)।
+- `content_reports.reviewed_by` → `profiles.id` FK-তেও ON DELETE action নির্দিষ্ট নেই।
+
+Function source-এ এই দুই টেবিলের `reviewed_by` reference আগে NULL করার update দেখা যায়নি। ফলে কোনো user আগে reviewer হিসেবে ব্যবহৃত হয়ে থাকলে account deletion profile/auth delete পর্যায়ে foreign-key error-এ ব্যর্থ হতে পারে। এটি catalog/source থেকে পাওয়া সম্ভাব্য failure path; বাস্তবে deletion invoke করে পরীক্ষা করা হয়নি। Live account-এ পরীক্ষা করা হয়নি।
+
+**নিরাপদ পরবর্তী কাজ:** disposable test account-এ reviewer relationship fixture তৈরি করে staging-এ পরীক্ষা; product policy অনুযায়ী reviewed-by audit history সংরক্ষণ, reviewer attribution anonymize, অথবা deletion request আটকে support workflow—কোনটি সঠিক তা নির্ধারণ। Audit trail নীরবে মুছে ফেলা যাবে না। Production FK/function এখনই পরিবর্তন করা হয়নি।
+
+আরও একটি সতর্কতা: `profiles.id`-এর সঙ্গে RESTRICT সম্পর্ক থাকা `jobs.employer_id`, `applications.worker_id`, `completion_requests` ও payment-related সম্পর্কগুলো account deletion-এর আগে সম্পূর্ণভাবে বিবেচনা করতে হবে। Payment-linked account-এ বর্তমান 409 guard অপরিবর্তিত রাখা হয়েছে।
+
+## SECURITY DEFINER grant inventory
+
+Read-only catalog query-তে public schema-র SECURITY DEFINER functions ও EXECUTE role grants তালিকাভুক্ত করা হয়েছে। ২৯টি authenticated-callable warning-এর সবগুলোর body, Android call-site ও authorization guard এই run-এ সম্পূর্ণ audit হয়নি। তাই blanket REVOKE/INVOKER পরিবর্তন করা হয়নি। কিছু internal trigger/helper function কেবল postgres role-এ executable, আর push-secret retrieval function-এর grant আলাদা; সব function-কে একইভাবে পরিবর্তন করা নিরাপদ নয়।
+
+## Push function inspection
+
+`send-push-notification` version 32: JWT verification বন্ধ; কিন্তু function body `x-push-webhook-secret` নিয়ে database RPC `get_push_webhook_secret`-এর প্রত্যাশিত মানের সঙ্গে তুলনা করে। Firebase service-account data environment secret থেকে নেয়। Secret value পড়া বা প্রকাশ করা হয়নি; deploy/configuration change হয়নি। End-to-end device delivery প্রমাণিত নয়।
+
+## GitHub / Android
+
+- `app/build.gradle.kts` read-only inspection: application ID `com.kajerbazar.app`, minSdk 23, targetSdk 35, versionCode 5, versionName 1.4; Firebase Messaging/Crashlytics এবং Media3 dependencies configured।
+- বর্তমান review commit-এর CI ফল এই পর্যালোচনায় যাচাই করা হয়নি; আগের Build #635-কে আজকের build result হিসেবে পুনরাবৃত্তি করা হচ্ছে না।
+- APK build, emulator এবং artifact verification-এর নতুন run এই addendum-এ দাবি করা হচ্ছে না।
+
+## এই review-তে পরিবর্তন ও পরীক্ষা
+
+- এই review addendum শুধু PR review branch-এর `REVIEW_STATUS_BN.md`-তে যোগ করা হয়েছে; `main` branch পরিবর্তন বা PR merge করা হয়নি।
+- Supabase project status, issue checks, Edge Function source, SECURITY DEFINER grants এবং foreign-key catalog read-only ভাবে পরীক্ষা করা হয়েছে।
+- কোনো SQL write/migration, RLS/grant/function/Auth/payment setting change, Edge Function deploy, account deletion বা user-data mutation হয়নি।
+
+## Blockers / পরবর্তী কাজ
+
+1. Account deletion-এর reviewer FK blocker staging test-এ পুনরুৎপাদন ও audit-history retention policy নির্ধারণ।
+2. বাকি SECURITY DEFINER function-এর body, grants, auth guards, triggers এবং Android RPC call-site function-by-function audit; targeted regression tests ছাড়া permission change নয়।
+3. Four overlapping SELECT policy-র exact predicates ও caller behavior তুলনা; staging ছাড়া consolidation নয়।
+4. Leaked Password Protection enable করতে project owner-এর Auth configuration approval প্রয়োজন।
+5. `pg_net` schema move-এর আগে extension dependencies/managed usage যাচাই।
+6. OTP provider/session refresh, messaging, FCM, scheduler execution, camera/video/social privacy-এর জন্য provider access ও physical Samsung A56 testing প্রয়োজন।
+
+**এই review-তে live database, payment setting, user data বা production Edge Function পরিবর্তন করা হয়নি।**
