@@ -108,3 +108,49 @@ Supabase Security Issues check complete এবং এই run-এ পাওয়া
 6. Leaked Password Protection enable করতে project owner-এর Auth configuration approval প্রয়োজন; payment settings অপরিবর্তিত রাখতে হবে।
 
 **এই review-তে কোনো live database, payment setting, Auth setting, Edge Function বা user data পরিবর্তন করা হয়নি।**
+
+---
+
+# Kajer Bazar — Review Status (2026-12-18)
+
+এই addendum ১৮ ডিসেম্বর ২০২৬-এ GitHub ও সংযুক্ত Supabase project থেকে পুনরায় যাচাই করা তথ্য নথিভুক্ত করে। এটি production-readiness certification নয়।
+
+## যাচাইকৃত বর্তমান অবস্থা
+
+- Supabase project `Kajer Bazar` (`pdofivhvnofjhozjudji`) `ACTIVE_HEALTHY`; PostgreSQL 17.12.0; region `ap-south-1`।
+- Migration inventory-তে ৭১টি migration entry; সর্বশেষ `20261203205450 add_friends_followers_post_audience`।
+- `public` schema-র তালিকাভুক্ত সব টেবিলে RLS enabled দেখা গেছে; এটি policy-by-policy authorization correctness প্রমাণ করে না।
+- Edge Function inventory: `create-payment-order` v19, `delete-account` v19, `register-device-token` v18 এবং `send-push-notification` v32 — সবগুলো ACTIVE। Push dispatcher-এর `verify_jwt=false`; source-এ আলাদা webhook-secret validation দেখা গেছে। Secret value এই নথিতে রাখা হয়নি।
+- Scheduler-এ একটি active cron job আছে: প্রতি ১৫ মিনিটে overdue employer completion request-কে admin review-তে পাঠানোর job। এটি schedule metadata যাচাই; বাস্তব execution ও ফলাফল আলাদা করে runtime logs দিয়ে পরীক্ষা করা বাকি।
+
+## Android CI ও artifact
+
+- PR #37 head: `866f829992c5871f5c5120c52a11087797193217`।
+- GitHub Actions run #638 (ID `49792110362`), ১৬ ডিসেম্বর ২০২৬ 12:03 UTC-তে completed, conclusion **success**।
+- Unit-test/build task, APK signature/package/notification component checks, emulator install/launch, artifact preparation ও upload — সব job step success।
+- Artifact `Kajer-Bazar-Android-APK`: 23,158,902 bytes; digest `sha256:f03dce3c0c7929f1a2d9970d481429d40e86873549e002a9f58c0180dc6735bb`; expiry ১৫ জানুয়ারি ২০২৭ 12:12:50 UTC। এটি Debug APK, production-signed release নয়।
+- [Build #638 ও Artifact](https://github.com/razib67s-star/kajer-bazar/actions/runs/49792110362)
+
+## Security advisory — ১৮ ডিসেম্বরের live advisor snapshot
+
+- `pg_net` extension public schema-তে: ১টি warning।
+- Authenticated role-এর জন্য executable SECURITY DEFINER function: ২৯টি warning।
+- Leaked Password Protection disabled: ১টি warning।
+- কোনো blanket REVOKE, SECURITY INVOKER conversion, extension move বা Auth setting change করা হয়নি।
+
+Function source-এর সীমিত spot-check-এ `admin_list_profiles`-এ authenticated user এবং admin guard; `admin_review_job`-এ admin guard ও NULL decision rejection; `apply_to_job`-এ worker-role guard; `get_employer_applications`-এ job-owner guard পাওয়া গেছে। এই চারটি পর্যালোচনা ২৯টি function-এর পূর্ণ audit নয়; grants, overloads ও সব caller-এর access matrix এখনও পরীক্ষা করতে হবে।
+
+## Account deletion, notification ও blockers
+
+- `delete-account` function ACTIVE/JWT-protected; এই review-তে deletion invoke করা হয়নি। Reviewer attribution FK, user-owned dependent rows, chat/media/storage retention এবং audit history-এর পূর্ণ test ছাড়া production deletion flow নিরাপদ বলা যাবে না।
+- Device-token registration function bearer session থেকে `auth.getUser()` যাচাই করে এবং token-কে authenticated user ID-তে bind করে। এটি source inspection, বাস্তব FCM delivery test নয়।
+- Push dispatcher webhook secret এবং Firebase service-account configuration চায়; credentials/provider runtime ছাড়া end-to-end push test করা হয়নি।
+- OTP/SMS provider configuration ও delivery, session refresh/logout real-device behavior, দুই অ্যাকাউন্টে messaging, job/employer/worker/admin end-to-end flow, camera/gallery/video/story privacy ও autoplay — বাস্তব provider/test accounts এবং Samsung A56 পরীক্ষা প্রয়োজন।
+- Leaked Password Protection চালু করা project-owner Auth configuration action; এই review-তে তা পরিবর্তন করা হয়নি।
+- Payment settings অপরিবর্তিত রাখা হয়েছে; কোনো payment order তৈরি বা live payment flow পরীক্ষা করা হয়নি।
+
+## PR ও পরিবর্তনের সীমা
+
+- PR #37 এখনও Open এবং unmerged; এটি review-status documentation পরিবর্তন বহন করে। [PR #37](https://github.com/razib67s-star/kajer-bazar/pull/37)
+- এই addendum শুধু ওই PR branch-এর `REVIEW_STATUS_BN.md`-এ যোগ করা হয়েছে; `main` branch-এ merge করা হয়নি।
+- কোনো Android app source, migration, RLS policy, live data, Auth/payment setting বা Edge Function পরিবর্তন করা হয়নি।
