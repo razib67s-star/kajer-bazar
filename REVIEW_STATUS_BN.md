@@ -154,3 +154,46 @@ Function source-এর সীমিত spot-check-এ `admin_list_profiles`-এ 
 - PR #37 এখনও Open এবং unmerged; এটি review-status documentation পরিবর্তন বহন করে। [PR #37](https://github.com/razib67s-star/kajer-bazar/pull/37)
 - এই addendum শুধু ওই PR branch-এর `REVIEW_STATUS_BN.md`-এ যোগ করা হয়েছে; `main` branch-এ merge করা হয়নি।
 - কোনো Android app source, migration, RLS policy, live data, Auth/payment setting বা Edge Function পরিবর্তন করা হয়নি।
+
+
+# Kajer Bazar — Review Status (2026-12-19)
+
+এই addendum ১৯ ডিসেম্বর ২০২৬-এ GitHub ও Supabase connected project থেকে পুনরায় যাচাই করা হয়েছে। এটি production-readiness certification নয়।
+
+## GitHub ও Android CI
+
+- PR #37 এখনও Open ও unmerged; branch `review/status-2026-12-11`; এই PR-এ শুধু review documentation update রয়েছে।
+- মূল `main` branch commit: `fa56767790519659047d35c3cd56c913ac2d8acf`; branch protection সক্রিয় নয়।
+- PR head commit `879129595dd8089a664e6f8db7120ae2c8615ac8`-এর Actions run #639 (ID `50283526751`) ১৮ ডিসেম্বর ২০২৬-এ completed, conclusion **success**। Build/unit-test tasks, APK signature/package/notification checks, emulator install/launch, artifact preparation/upload এবং emulator-result enforcement — সব step success।
+- এই run-এর APK Artifact আগের #638-এর চেয়ে নতুন; #639 run artifact metadata আলাদাভাবে খোলা হয়নি, তাই #638-এর APK digest/expiry-কে #639-এর artifact বলে দাবি করা হচ্ছে না।
+- [Actions run #639](https://github.com/razib67s-star/kajer-bazar/actions/runs/50283526751)
+
+## Supabase live snapshot
+
+- Project `Kajer Bazar` (`pdofivhvnofjhozjudji`) এখনও `ACTIVE_HEALTHY`; PostgreSQL 17.12.0; region `ap-south-1`।
+- Migration inventory-তে ৭১টি migration entry দেখা গেছে; সর্বশেষ `20261203205450 add_friends_followers_post_audience`।
+- তালিকাভুক্ত public tables-এ RLS enabled দেখা গেছে; policy-level access correctness আলাদা করে audit করতে হবে।
+- Edge Functions: `register-device-token` v18 (JWT verify true), `delete-account` v19 (JWT verify true), `send-push-notification` v32 (JWT verify false; source-এ পৃথক webhook-secret check), `create-payment-order` v19 (JWT verify true); সবগুলো ACTIVE। কোনো function deploy/পরিবর্তন করা হয়নি।
+
+## Security findings ও source review
+
+- বর্তমান Supabase Security Issues snapshot: ২৯টি authenticated-executable SECURITY DEFINER function warning, ১টি public schema-তে `pg_net` extension warning, ১টি Leaked Password Protection disabled warning। এগুলো live findings; কোনো permission বা Auth setting পরিবর্তন করা হয়নি।
+- `delete-account` v19 source review-এ দেখা যায়: Bearer token দিয়ে `auth.getUser()` validation, admin account deletion block, payment_orders থাকলে HTTP 409, তারপর user-linked requests/jobs/applications/completion records ও avatar files cleanup এবং শেষে Auth user deletion। এই কাজগুলো একাধিক ধাপে হয়; database/storage/auth জুড়ে একক transaction নয়। মাঝপথে ব্যর্থ হলে partial cleanup হতে পারে।
+- Source-এ `employer_requests.reviewed_by` এবং `app_settings.updated_by` NULL করা আছে; কিন্তু schema inventory-তে `worker_verification_requests.reviewed_by` এবং `content_reports.reviewed_by`-এর profile FK-ও পাওয়া গেছে। এই দুই reviewer FK delete path-এ source-এ NULL/retention handling দেখা যায়নি। এটি সম্ভাব্য deletion blocker; production deletion চালিয়ে পরীক্ষা করা হয়নি।
+- একই schema inventory-তে profiles-এর সঙ্গে jobs, applications, completion_requests, saved_jobs, direct_messages, saved_workers, support_tickets, follows, notifications, content_reports, worker_verification_requests, job_alerts, job_reviews এবং marketplace_products-এর FK সম্পর্ক দেখা গেছে। সবগুলো delete flow-তে কীভাবে retain/anonymize/cascade হয়, পূর্ণ audit বাকি।
+- `send-push-notification` source-এ webhook secret validation এবং Firebase service-account token flow দেখা গেছে; secret value নথিভুক্ত করা হয়নি। বাস্তব FCM delivery পরীক্ষা করা হয়নি।
+
+## Blockers / পরবর্তী কাজ
+
+1. Account deletion-এর সব FK, triggers, user-linked tables এবং Storage buckets-এর retention/anonymization policy audit; disposable test account-এ controlled test ছাড়া production deletion নয়। Function-এর multi-step cleanup partial-failure recovery-ও design করতে হবে।
+2. ২৯টি SECURITY DEFINER function-এর complete source, overloads, EXECUTE grants, auth/admin/ownership guards এবং Android callers audit; regression coverage ছাড়া blanket REVOKE বা INVOKER conversion নয়।
+3. Leaked Password Protection চালু করতে project owner-এর Auth configuration action প্রয়োজন।
+4. OTP/SMS provider credentials ও approval, FCM secrets, runtime logs এবং বাস্তব test accounts ছাড়া end-to-end OTP/push/session/messaging পরীক্ষা সম্ভব নয়।
+5. Camera/gallery/video/story privacy, autoplay ও notification behavior-এর জন্য Samsung A56 physical-device test প্রয়োজন।
+6. Payment settings অপরিবর্তিত থাকবে; কোনো live payment action বা database record mutation এই review-তে করা হয়নি।
+
+## এই review-তে পরিবর্তন
+
+- শুধু এই PR branch-এর `REVIEW_STATUS_BN.md`-এ এই ১৯ ডিসেম্বরের addendum যোগ করা হয়েছে।
+- Supabase-এ কেবল read-only inspection হয়েছে; কোনো SQL write, migration, data deletion, RLS/grant change, Auth/payment setting change বা Edge Function deployment হয়নি।
+- Android code পরিবর্তন করা হয়নি; CI ফলাফল #639-এর existing run থেকে যাচাই করা হয়েছে।
